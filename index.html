@@ -129,13 +129,13 @@ applyTheme(localStorage.getItem('rct_theme')||'light');
 $('themeToggle').addEventListener('click',()=>applyTheme(document.body.dataset.theme==='dark'?'light':'dark'));
 function updateMapOrientationButton(){const d=translations[currentLanguage()]||translations.en;$('mapOrientationToggle').textContent=mapHeadingUp?(d.mapHeading||'🧭 Heading-up'):(d.mapNorth||'🧭 North-up')}
 function update3dButton(){$('map3dToggle').textContent=map3dEnabled?'🏙️ 3D: On':'🏙️ 3D: Off'}
-$('mapOrientationToggle').addEventListener('click',()=>{mapHeadingUp=!mapHeadingUp;localStorage.setItem('rct_map_heading_up',String(mapHeadingUp));map.jumpTo({bearing:mapHeadingUp?(Number.isFinite(filteredGpsHeading)?filteredGpsHeading:lastGpsHeading):0});updateMapOrientationButton();updateGpsArrowOrientation()});
+$('mapOrientationToggle').addEventListener('click',()=>{mapHeadingUp=!mapHeadingUp;localStorage.setItem('rct_map_heading_up',String(mapHeadingUp));const current=map.getBearing(),target=mapHeadingUp?(Number.isFinite(filteredGpsHeading)?filteredGpsHeading:lastGpsHeading):0;map.easeTo({bearing:current+angleDifference(current,target),duration:500,easing:t=>t,essential:true});updateMapOrientationButton();updateGpsArrowOrientation()});
 $('map3dToggle').addEventListener('click',()=>{map3dEnabled=!map3dEnabled;localStorage.setItem('rct_map_3d',String(map3dEnabled));map.easeTo({pitch:map3dEnabled?55:0,duration:650});update3dButton()});
 $('languageSelect').addEventListener('change',e=>{const lang=e.target.value;localStorage.setItem('rct_language',lang);const u=new URL(location.href);u.searchParams.set('lang',lang);history.replaceState(null,'',u);applyLanguage()});
 let points=[],runs=[],routes={},activeRun=null,clockInterval=null,routeLine=null,markers=[],gpsWatch=null,selectedPoints=new Set(),userMarker=null,navRouteLine=null,lastNavFetch=0,lastGpsPosition=null,navRequestKey=null,navLastOrigin=null,navTargetKey=null,navRequestId=0,routeCumulativeMeters=[],routeDistanceReady=false,routeGeometry=null,routeGeometryCum=[],lastGpsHeading=0;let wakeLock=null,selectedCompareRoute=localStorage.getItem('rct_compare_route')||null;let historyBaselineId=null,historyCompareId=null,historyDetailId=null,historyMonthByRoute={},historyDayByRoute={},historyOpenByRoute={};let gpsLastAcceptedAt=0,gpsLastAcceptedKm=null,gpsLastAcceptedPosition=null,gpsInitialized=false;
 let mapHeadingUp=localStorage.getItem('rct_map_heading_up')!=='false';
 let map3dEnabled=localStorage.getItem('rct_map_3d')==='true';
-let filteredGpsHeading=null,lastZoomBand=null,pendingZoomBand=null,pendingZoomSince=0,lastZoomChangeAt=0;
+let filteredGpsHeading=null,lastZoomBand=null,pendingZoomBand=null,pendingZoomSince=0,lastZoomChangeAt=0,gpsMarkerAnimationFrame=null;
 const map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[5.3,52.2],zoom:7,pitch:map3dEnabled?55:0,bearing:0,maxPitch:60,dragRotate:true,touchPitch:true,attributionControl:true,antialias:true});
 map.addControl(new maplibregl.NavigationControl({showCompass:true,showZoom:true,visualizePitch:true}),'top-right');
 map.on('error',e=>{console.warn('MapLibre map error:',e.error||e);});
@@ -461,14 +461,10 @@ function updateGpsMap(here,speedMps=null,heading=null){
  if(!userMarker){
   userMarker=createMapMarker([here.lat,here.lon],{icon:arrowIcon,zIndexOffset:1000,interactive:true,rotationAlignment:'viewport',pitchAlignment:'viewport'}).bindPopup('Your GPS location');
  }else{
-  userMarker.setLatLng([here.lat,here.lon]);
   userMarker.setIcon(arrowIcon);
   userMarker.setZIndexOffset(1000);
  }
 
- // Never queue a camera animation for every GPS fix. Repeated easeTo calls can
- // leave the camera chasing an old centre/bearing, especially at road speeds.
- // jumpTo applies the newest GPS centre and heading atomically in one frame.
  const desiredZoom=getZoomBand(speed*3.6);
  const now=Date.now();
  if(firstFix){
@@ -485,9 +481,47 @@ function updateGpsMap(here,speedMps=null,heading=null){
  }else{
   pendingZoomBand=null;
  }
- const camera={center:[here.lon,here.lat],bearing:mapHeadingUp?(filteredGpsHeading??map.getBearing()):0,pitch:map3dEnabled?55:0};
+
+ const desiredBearing=mapHeadingUp?(filteredGpsHeading??map.getBearing()):0;
+ const camera={center:[here.lon,here.lat],bearing:desiredBearing,pitch:map3dEnabled?55:0};
  if(firstFix||desiredZoom===lastZoomBand)camera.zoom=desiredZoom;
- map.jumpTo(camera);
+
+ if(firstFix){
+  userMarker.setLatLng([here.lat,here.lon]);
+  map.jumpTo(camera);
+ }else{
+  // Animate the marker and camera over the same interval. This keeps the arrow
+  // visually pinned to the centre while the map pans and rotates between GPS fixes.
+  const markerStart=userMarker.getLngLat();
+  const startLng=markerStart.lng,startLat=markerStart.lat;
+  const startBearing=map.getBearing();
+  const targetBearing=startBearing+angleDifference(startBearing,desiredBearing);
+  const targetZoom=Object.prototype.hasOwnProperty.call(camera,'zoom')?camera.zoom:map.getZoom();
+  const duration=900;
+  const animationStart=performance.now();
+
+  map.easeTo({
+   center:[here.lon,here.lat],
+   bearing:targetBearing,
+   pitch:camera.pitch,
+   zoom:targetZoom,
+   duration,
+   easing:t=>t,
+   essential:true
+  });
+
+  if(gpsMarkerAnimationFrame!==null)cancelAnimationFrame(gpsMarkerAnimationFrame);
+  const animateMarker=timestamp=>{
+   const t=Math.min(1,Math.max(0,(timestamp-animationStart)/duration));
+   userMarker?.setLatLng([
+    startLat+(here.lat-startLat)*t,
+    startLng+(here.lon-startLng)*t
+   ]);
+   if(t<1)gpsMarkerAnimationFrame=requestAnimationFrame(animateMarker);
+   else gpsMarkerAnimationFrame=null;
+  };
+  gpsMarkerAnimationFrame=requestAnimationFrame(animateMarker);
+ }
  updateRunEta();
  updateRunMarkers();
  updateNavigation(here,firstFix);
@@ -532,7 +566,7 @@ function updateNavigation(here,force){
 }
 
 function lockRouteEditor(locked){['routeName','saveRoute','savedRoutes','loadRoute','deleteRoute','address','pointType','addPoint','routeMap','clearPoints','groupSelected','ungroupSelected'].forEach(id=>$(id).disabled=locked);document.querySelectorAll('#stops button').forEach(b=>b.disabled=locked);$('editLockNote').textContent=locked?'Route editing is locked until you finish this run.':'Add addresses in route order. Public geocoding/routing services have usage limits; please avoid bulk searches.'}
-function resetRunMap(){clearNavLine();navRequestId++;navRequestKey=null;navLastOrigin=null;navTargetKey=null;if(userMarker){removeMapOverlay(userMarker);userMarker=null}lastGpsPosition=null;redrawMarkers();document.querySelectorAll('#stops .stop').forEach(el=>el.classList.remove('completed','current'));document.querySelectorAll('#stops .groupbox').forEach(el=>el.classList.remove('area-completed','area-current'))}
+function resetRunMap(){if(gpsMarkerAnimationFrame!==null){cancelAnimationFrame(gpsMarkerAnimationFrame);gpsMarkerAnimationFrame=null}map.stop();clearNavLine();navRequestId++;navRequestKey=null;navLastOrigin=null;navTargetKey=null;if(userMarker){removeMapOverlay(userMarker);userMarker=null}lastGpsPosition=null;redrawMarkers();document.querySelectorAll('#stops .stop').forEach(el=>el.classList.remove('completed','current'));document.querySelectorAll('#stops .groupbox').forEach(el=>el.classList.remove('area-completed','area-current'))}
 
 function startGps(){if(!navigator.geolocation){$('status').textContent='GPS unavailable; use manual buttons.';return}if(gpsWatch!==null)navigator.geolocation.clearWatch(gpsWatch);gpsWatch=navigator.geolocation.watchPosition(pos=>{if(!activeRun||activeRun.pausedAt)return;let item=activeRun.sequence[activeRun.nextCp];if(!item)return;let here={lat:pos.coords.latitude,lon:pos.coords.longitude},radius=Number(item.radiusMeters)||25;const now=Date.now(),accuracy=Number(pos.coords.accuracy)||999;if(accuracy>80){$('status').textContent=`GPS accuracy is too low (${Math.round(accuracy)} m). Waiting for a better fix…`;return;}const projection=projectGpsToRoute(here);let candidateKm=projection.km,offRoute=(routeGeometry?projection.distance>120:false)||accuracy>80;
  // Navigation always starts from the device's current GPS position. It is not restricted to the planned route or its start.
