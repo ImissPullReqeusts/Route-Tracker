@@ -129,7 +129,7 @@ applyTheme(localStorage.getItem('rct_theme')||'light');
 $('themeToggle').addEventListener('click',()=>applyTheme(document.body.dataset.theme==='dark'?'light':'dark'));
 function updateMapOrientationButton(){const d=translations[currentLanguage()]||translations.en;$('mapOrientationToggle').textContent=mapHeadingUp?(d.mapHeading||'🧭 Heading-up'):(d.mapNorth||'🧭 North-up')}
 function update3dButton(){$('map3dToggle').textContent=map3dEnabled?'🏙️ 3D: On':'🏙️ 3D: Off'}
-$('mapOrientationToggle').addEventListener('click',()=>{mapHeadingUp=!mapHeadingUp;localStorage.setItem('rct_map_heading_up',String(mapHeadingUp));map.easeTo({bearing:mapHeadingUp?(Number.isFinite(filteredGpsHeading)?filteredGpsHeading:lastGpsHeading):0,duration:450});updateMapOrientationButton();updateGpsArrowOrientation()});
+$('mapOrientationToggle').addEventListener('click',()=>{mapHeadingUp=!mapHeadingUp;localStorage.setItem('rct_map_heading_up',String(mapHeadingUp));map.jumpTo({bearing:mapHeadingUp?(Number.isFinite(filteredGpsHeading)?filteredGpsHeading:lastGpsHeading):0});updateMapOrientationButton();updateGpsArrowOrientation()});
 $('map3dToggle').addEventListener('click',()=>{map3dEnabled=!map3dEnabled;localStorage.setItem('rct_map_3d',String(map3dEnabled));map.easeTo({pitch:map3dEnabled?55:0,duration:650});update3dButton()});
 $('languageSelect').addEventListener('change',e=>{const lang=e.target.value;localStorage.setItem('rct_language',lang);const u=new URL(location.href);u.searchParams.set('lang',lang);history.replaceState(null,'',u);applyLanguage()});
 let points=[],runs=[],routes={},activeRun=null,clockInterval=null,routeLine=null,markers=[],gpsWatch=null,selectedPoints=new Set(),userMarker=null,navRouteLine=null,lastNavFetch=0,lastGpsPosition=null,navRequestKey=null,navLastOrigin=null,navTargetKey=null,navRequestId=0,routeCumulativeMeters=[],routeDistanceReady=false,routeGeometry=null,routeGeometryCum=[],lastGpsHeading=0;let wakeLock=null,selectedCompareRoute=localStorage.getItem('rct_compare_route')||null;let historyBaselineId=null,historyCompareId=null,historyDetailId=null,historyMonthByRoute={},historyDayByRoute={},historyOpenByRoute={};let gpsLastAcceptedAt=0,gpsLastAcceptedKm=null,gpsLastAcceptedPosition=null,gpsInitialized=false;
@@ -422,11 +422,11 @@ function smoothGpsHeading(nextHeading){
  nextHeading=normalizeAngle(nextHeading);
  if(filteredGpsHeading===null){filteredGpsHeading=nextHeading;return}
  const diff=angleDifference(filteredGpsHeading,nextHeading);
- // Follow turns in the shortest direction. The previous 100-degree rejection
- // could ignore genuine sharp turns, while 22% smoothing made the map lag.
- const alpha=Math.abs(diff)>55?0.72:0.58;
+ // Smooth ordinary GPS noise, but let genuine turns catch up quickly.
+ const alpha=Math.abs(diff)>35?0.65:0.32;
  filteredGpsHeading=normalizeAngle(filteredGpsHeading+diff*alpha);
 }
+
 function getZoomBand(kmh){
  if(lastZoomBand===null)return kmh<=50?17:kmh<=70?16:kmh<95?15:14;
  if(lastZoomBand===17)return kmh>56?(kmh>73?(kmh>98?14:15):16):17;
@@ -440,9 +440,12 @@ function updateGpsMap(here,speedMps=null,heading=null){
  const firstFix=!userMarker;
  const speed=Math.max(0,Number(speedMps)||0);
  let candidateHeading=null;
- if(heading!==null&&heading!==undefined&&Number.isFinite(Number(heading))&&Number(heading)>=0&&speed>2.5){
+ // Prefer the browser's GPS course once moving. A stationary compass heading is
+ // often noisy, so ignore it at walking/near-zero speeds.
+ if(heading!==null&&heading!==undefined&&Number.isFinite(Number(heading))&&Number(heading)>=0&&speed>1.5){
   candidateHeading=Number(heading);
- }else if(previousGpsPosition&&distanceM(previousGpsPosition,here)>8){
+ }else if(previousGpsPosition&&distanceM(previousGpsPosition,here)>12){
+  // Derive course only after enough real displacement to reduce GPS jitter.
   const toRad=v=>v*Math.PI/180,lat1=toRad(previousGpsPosition.lat),lat2=toRad(here.lat),
    dLon=toRad(here.lon-previousGpsPosition.lon),
    y=Math.sin(dLon)*Math.cos(lat2),
@@ -463,35 +466,33 @@ function updateGpsMap(here,speedMps=null,heading=null){
   userMarker.setZIndexOffset(1000);
  }
 
- // Centre the map on the GPS arrow without stacking animated pan operations.
+ // Never queue a camera animation for every GPS fix. Repeated easeTo calls can
+ // leave the camera chasing an old centre/bearing, especially at road speeds.
+ // jumpTo applies the newest GPS centre and heading atomically in one frame.
  const desiredZoom=getZoomBand(speed*3.6);
  const now=Date.now();
  if(firstFix){
   lastZoomBand=desiredZoom;
   pendingZoomBand=null;
   lastZoomChangeAt=now;
-  map.easeTo({center:[here.lon,here.lat],zoom:desiredZoom,bearing:mapHeadingUp?(filteredGpsHeading??map.getBearing()):0,pitch:map3dEnabled?55:0,duration:firstFix?0:180,essential:true});
- }else{
-  if(desiredZoom!==lastZoomBand){
-   if(pendingZoomBand!==desiredZoom){pendingZoomBand=desiredZoom;pendingZoomSince=now;}
-   if(now-pendingZoomSince>=8000&&now-lastZoomChangeAt>=12000){
-    lastZoomBand=desiredZoom;
-    pendingZoomBand=null;
-    lastZoomChangeAt=now;
-    map.stop();
-    map.easeTo({center:[here.lon,here.lat],zoom:desiredZoom,bearing:mapHeadingUp?(filteredGpsHeading??map.getBearing()):0,pitch:map3dEnabled?55:0,duration:firstFix?0:180,essential:true});
-   }else{
-    map.easeTo({center:[here.lon,here.lat],bearing:mapHeadingUp?(filteredGpsHeading??map.getBearing()):0,pitch:map3dEnabled?55:0,duration:180,essential:true});
-   }
-  }else{
+ }else if(desiredZoom!==lastZoomBand){
+  if(pendingZoomBand!==desiredZoom){pendingZoomBand=desiredZoom;pendingZoomSince=now;}
+  if(now-pendingZoomSince>=8000&&now-lastZoomChangeAt>=12000){
+   lastZoomBand=desiredZoom;
    pendingZoomBand=null;
-   map.easeTo({center:[here.lon,here.lat],bearing:mapHeadingUp?(filteredGpsHeading??map.getBearing()):0,pitch:map3dEnabled?55:0,duration:180,essential:true});
+   lastZoomChangeAt=now;
   }
+ }else{
+  pendingZoomBand=null;
  }
+ const camera={center:[here.lon,here.lat],bearing:mapHeadingUp?(filteredGpsHeading??map.getBearing()):0,pitch:map3dEnabled?55:0};
+ if(firstFix||desiredZoom===lastZoomBand)camera.zoom=desiredZoom;
+ map.jumpTo(camera);
  updateRunEta();
  updateRunMarkers();
  updateNavigation(here,firstFix);
 }
+
 function updateRunMarkers(){if(!activeRun)return;const seq=activeRun.sequence,completed=new Set();seq.slice(0,activeRun.nextCp).forEach(it=>{if(it.type==='area')it.members.forEach(m=>completed.add(m.index));else completed.add(it.index)});const target=seq[activeRun.nextCp];markers.forEach(m=>{const i=m.pointIndex;const color=completed.has(i)?'#16a34a':(target&&target.index===i?'#2563eb':'#9ca3af');const icon=createMapIcon({html:`<div style="width:26px;height:26px;border-radius:50%;background:${color};border:3px solid white;box-shadow:0 1px 5px #0005;color:white;text-align:center;line-height:20px;font-weight:bold">${i+1}</div>`,iconSize:[26,26]});m.setIcon(icon)});updateStopStatuses()}
 function updateNavigation(here,force){
  const target=targetForActive();
