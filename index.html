@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Route Tracker</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.20.0/dist/maplibre-gl.css">
 <style>
 :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#18202b;background:#f3f5f8}
 *{box-sizing:border-box}body{margin:0}header{padding:10px 14px;background:#162336;color:#fff;position:sticky;top:0;z-index:1000;display:flex;align-items:center;justify-content:space-between;gap:12px}header h1{margin:0}header #languageSelect{flex:0 0 auto;padding:6px 8px;font-size:.85rem;border-radius:8px;max-width:155px;color:#18202b;background:#fff}header #languageSelect option{color:#18202b;background:#fff}
@@ -15,7 +15,7 @@ h2{font-size:1rem;margin:0 0 10px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 input,select,button{font:inherit;border-radius:10px;border:1px solid #cbd5e1;padding:10px;background:white;color:inherit}
 input{min-width:0;flex:1}button{cursor:pointer;font-weight:600}button.primary{background:#1767d1;color:white;border-color:#1767d1}button.warn{background:#fff2e5;border-color:#fed7aa;color:#9a3412}button.small{padding:7px 9px;font-size:.85rem}
-#map{height:330px;border-radius:12px;z-index:1}
+#map{height:330px;border-radius:12px;z-index:1;overflow:hidden}.maplibregl-ctrl-attrib{font-size:10px}.map-marker{display:block;cursor:pointer;user-select:none}.maplibregl-popup-content{font:13px system-ui,sans-serif;border-radius:9px;padding:9px 12px}.maplibregl-ctrl-group button{width:30px;height:30px}
 #navCard{margin:10px 0;padding:12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px}#navTitle{font-size:1.05rem;font-weight:750}#navDistance{font-size:1.4rem;font-weight:800;margin:4px 0}#navInstruction{font-size:.9rem;color:#334155;min-height:1.3em}#activeRunControls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#runPanel{scroll-margin-top:10px}
 .stop{flex-wrap:wrap}.stop .info{flex:1 0 100%;min-width:0;order:3}.stop .num{order:2}.stop .drag-handle{order:1}.stop .badge{order:4;margin-left:auto}.stop .stop-actions{order:5;display:flex;flex-wrap:wrap;gap:6px;width:100%;padding-left:32px}
 .stop .name{font-size:.98rem;line-height:1.35;margin-bottom:3px}
@@ -97,14 +97,13 @@ body[data-theme="dark"] .faster{color:#4ade80}body[data-theme="dark"] .slower{co
 <div class="row" style="margin-top:8px"><input id="address" placeholder="Enter an address or place"><select id="pointType" aria-label="Point type"><option value="checkpoint">Big point (timed)</option><option value="small">Small dot</option></select><button id="addPoint" class="primary">Add</button></div>
 <p class="note" id="editLockNote">Add addresses in route order. Public geocoding/routing services have usage limits; please avoid bulk searches.</p>
 </section>
-<section class="panel map-panel"><div class="map-title-row"><h2 data-i18n="mapNav">Map & navigation</h2><button id="mapOrientationToggle" class="small" type="button">🧭 North-up</button></div><div id="map"></div><div id="navCard"><div id="navTitle">Next checkpoint: —</div><div id="navDistance">Start a route for navigation</div><div id="navInstruction">Road navigation will appear here while running.</div></div><div id="runPanel" class="run-controls-panel"><div class="run-timer-top"><div class="run-timer-main"><h2 data-i18n="timing">Route timer</h2><div id="timer">00:00:00</div></div><div id="runEta" class="run-eta" aria-live="polite"><div class="run-eta-item"><span id="etaNextLabel" class="run-eta-label">Next address</span><strong id="etaNext" class="run-eta-value">—</strong></div><div class="run-eta-item"><span id="etaPaceLabel" class="run-eta-label">Pace vs average</span><strong id="etaPace" class="run-eta-value">—</strong></div><div class="run-eta-item"><span id="etaFinishLabel" class="run-eta-label">Finish route</span><strong id="etaFinish" class="run-eta-value">—</strong></div></div></div><div id="status">No active run</div><div class="row" style="justify-content:space-between"><span id="progressText" class="note">No active route</span><strong id="progressPercent">0%</strong></div><div class="progress-wrap"><div id="progressBar" class="progress-bar"></div></div><div id="activeRunControls"><button id="startRun" class="primary">Start route</button><button id="pauseRun" disabled>Pause</button><button id="checkpoint" disabled>Arrived at next big point</button><button id="finishRun" disabled class="warn">Finish run</button></div><div id="runComparison" class="comparebox">Start a run to compare it with previous runs of this route.</div><p id="timingHint" class="note">GPS can automatically detect arrival at normal checkpoints and entry into/exit from grouped areas. Keep location permission enabled and the page open. The button remains available as a manual fallback.</p></div><div class="row" style="margin-top:8px"><button id="routeMap">Draw route</button><button id="clearPoints" class="warn">Clear points</button></div><p class="note">Route line is calculated through all points in the order you listed. Map tiles and routing require internet.</p></section>
+<section class="panel map-panel"><div class="map-title-row"><h2 data-i18n="mapNav">Map & navigation</h2><div class="row"><button id="map3dToggle" class="small" type="button">🏙️ 3D: Off</button><button id="mapOrientationToggle" class="small" type="button">🧭 North-up</button></div></div><div id="map"></div><div id="navCard"><div id="navTitle">Next checkpoint: —</div><div id="navDistance">Start a route for navigation</div><div id="navInstruction">Road navigation will appear here while running.</div></div><div id="runPanel" class="run-controls-panel"><div class="run-timer-top"><div class="run-timer-main"><h2 data-i18n="timing">Route timer</h2><div id="timer">00:00:00</div></div><div id="runEta" class="run-eta" aria-live="polite"><div class="run-eta-item"><span id="etaNextLabel" class="run-eta-label">Next address</span><strong id="etaNext" class="run-eta-value">—</strong></div><div class="run-eta-item"><span id="etaPaceLabel" class="run-eta-label">Pace vs average</span><strong id="etaPace" class="run-eta-value">—</strong></div><div class="run-eta-item"><span id="etaFinishLabel" class="run-eta-label">Finish route</span><strong id="etaFinish" class="run-eta-value">—</strong></div></div></div><div id="status">No active run</div><div class="row" style="justify-content:space-between"><span id="progressText" class="note">No active route</span><strong id="progressPercent">0%</strong></div><div class="progress-wrap"><div id="progressBar" class="progress-bar"></div></div><div id="activeRunControls"><button id="startRun" class="primary">Start route</button><button id="pauseRun" disabled>Pause</button><button id="checkpoint" disabled>Arrived at next big point</button><button id="finishRun" disabled class="warn">Finish run</button></div><div id="runComparison" class="comparebox">Start a run to compare it with previous runs of this route.</div><p id="timingHint" class="note">GPS can automatically detect arrival at normal checkpoints and entry into/exit from grouped areas. Keep location permission enabled and the page open. The button remains available as a manual fallback.</p></div><div class="row" style="margin-top:8px"><button id="routeMap">Draw route</button><button id="clearPoints" class="warn">Clear points</button></div><p class="note">Route line is calculated through all points in the order you listed. Map tiles and routing require internet.</p></section>
 <section class="panel route-panel"><h2 data-i18n="stops">Stops in order</h2><div class="row"><button id="groupSelected" class="primary">Group selected small dots</button><button id="ungroupSelected">Remove from group</button></div><div id="stops"></div><p class="note">Tap locations to select them (selected locations turn blue). Select at least two small dots to group them into one timed area. Drag the ☰ handle to reorder locations.</p></section>
 
 <section class="panel"><h2 data-i18n="stats">Stats</h2><div class="stats" id="stats"></div><div class="row" style="margin-top:9px"><button id="exportCsv">Export CSV</button><button id="exportBackup">Export backup (JSON)</button><button id="importBackup">Import backup</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></section>
 <section class="panel"><h2 data-i18n="history">Run history</h2><div id="history"></div><button id="clearHistory" class="warn small" style="margin-top:8px">Clear history</button></section>
 </main>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://unpkg.com/@tomickigrzegorz/leaflet-rotate@0.3.0/dist/leaflet-rotate.umd.min.js"></script>
+<script src="https://unpkg.com/maplibre-gl@6.20.0/dist/maplibre-gl.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const translations={
@@ -129,14 +128,45 @@ function applyTheme(theme){document.body.dataset.theme=theme==='dark'?'dark':'li
 applyTheme(localStorage.getItem('rct_theme')||'light');
 $('themeToggle').addEventListener('click',()=>applyTheme(document.body.dataset.theme==='dark'?'light':'dark'));
 function updateMapOrientationButton(){const d=translations[currentLanguage()]||translations.en;$('mapOrientationToggle').textContent=mapHeadingUp?(d.mapHeading||'🧭 Heading-up'):(d.mapNorth||'🧭 North-up')}
-$('mapOrientationToggle').addEventListener('click',()=>{if(!map.setHeading){alert('Map rotation could not load. Check your internet connection and reload the page.');return}mapHeadingUp=!mapHeadingUp;localStorage.setItem('rct_map_heading_up',String(mapHeadingUp));if(mapHeadingUp){if(typeof map.setHeading==='function'&&Number.isFinite(lastGpsHeading))map.setHeading(lastGpsHeading,{ease:0.18,deadzone:1.5})}else{map.setHeading?.(null);map.stopHeadingUp?.();map.setBearing?.(0)}updateMapOrientationButton();if(lastGpsPosition)updateGpsArrowOrientation()});
+function update3dButton(){$('map3dToggle').textContent=map3dEnabled?'🏙️ 3D: On':'🏙️ 3D: Off'}
+$('mapOrientationToggle').addEventListener('click',()=>{mapHeadingUp=!mapHeadingUp;localStorage.setItem('rct_map_heading_up',String(mapHeadingUp));map.easeTo({bearing:mapHeadingUp?(Number.isFinite(filteredGpsHeading)?filteredGpsHeading:lastGpsHeading):0,duration:450});updateMapOrientationButton();updateGpsArrowOrientation()});
+$('map3dToggle').addEventListener('click',()=>{map3dEnabled=!map3dEnabled;localStorage.setItem('rct_map_3d',String(map3dEnabled));map.easeTo({pitch:map3dEnabled?55:0,duration:650});update3dButton()});
 $('languageSelect').addEventListener('change',e=>{const lang=e.target.value;localStorage.setItem('rct_language',lang);const u=new URL(location.href);u.searchParams.set('lang',lang);history.replaceState(null,'',u);applyLanguage()});
 let points=[],runs=[],routes={},activeRun=null,clockInterval=null,routeLine=null,markers=[],gpsWatch=null,selectedPoints=new Set(),userMarker=null,navRouteLine=null,lastNavFetch=0,lastGpsPosition=null,navRequestKey=null,routeCumulativeMeters=[],routeDistanceReady=false,routeGeometry=null,routeGeometryCum=[],lastGpsHeading=0;let wakeLock=null,selectedCompareRoute=null;let historyBaselineId=null,historyCompareId=null,historyDetailId=null,historyMonthByRoute={},historyDayByRoute={},historyOpenByRoute={};let gpsLastAcceptedAt=0,gpsLastAcceptedKm=null,gpsLastAcceptedPosition=null,gpsInitialized=false;
 let mapHeadingUp=localStorage.getItem('rct_map_heading_up')==='true';
+let map3dEnabled=localStorage.getItem('rct_map_3d')==='true';
 let filteredGpsHeading=null,lastZoomBand=null,pendingZoomBand=null,pendingZoomSince=0,lastZoomChangeAt=0;
-const map=L.map('map',{rotate:true,dragRotate:false,shiftKeyRotate:false,touchRotate:false,preventPageGestures:false}).setView([52.2,5.3],7);if(typeof map.setHeading!=='function')mapHeadingUp=false;
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
-updateMapOrientationButton();
+const map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[5.3,52.2],zoom:7,pitch:map3dEnabled?55:0,bearing:0,maxPitch:60,dragRotate:true,touchPitch:true,attributionControl:true,antialias:true});
+map.addControl(new maplibregl.NavigationControl({showCompass:true,showZoom:true,visualizePitch:true}),'top-right');
+map.on('error',e=>{console.warn('MapLibre map error:',e.error||e);});
+map.on('load',()=>{
+ // OpenFreeMap Liberty is based on OpenStreetMap vector data. Add 3D building extrusions if the style does not already include them.
+ if(map.getSource('openmaptiles')&&!map.getStyle().layers.some(layer=>layer.type==='fill-extrusion')){
+  const firstSymbol=map.getStyle().layers.find(layer=>layer.type==='symbol'&&layer.layout&&layer.layout['text-field']);
+  try{map.addLayer({id:'route-tracker-3d-buildings',type:'fill-extrusion',source:'openmaptiles','source-layer':'building',minzoom:14,paint:{'fill-extrusion-color':'#c8c3b9','fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-height':['coalesce',['get','render_height'],0],'fill-extrusion-opacity':0.82}},firstSymbol?.id);}catch(err){console.warn('3D building layer unavailable:',err)}
+ }
+ if(map3dEnabled)map.setPitch(55);
+});
+updateMapOrientationButton();update3dButton();
+function createMapIcon({html,iconSize=[26,26]}){return {html,size:iconSize}}
+function createMapMarker(latlng,{icon,zIndexOffset=0,interactive=true}={}){
+ const el=document.createElement('div');el.className='map-marker';el.style.width=(icon?.size?.[0]||26)+'px';el.style.height=(icon?.size?.[1]||26)+'px';el.style.pointerEvents=interactive?'auto':'none';el.innerHTML=icon?.html||'';
+ const marker=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([latlng[1],latlng[0]]).addTo(map);
+ marker.pointIndex=undefined;marker._trackerElement=el;marker.setIcon=next=>{el.innerHTML=next?.html||'';el.style.width=(next?.size?.[0]||26)+'px';el.style.height=(next?.size?.[1]||26)+'px';return marker};
+ marker.setLatLng=next=>{marker.setLngLat([next[1],next[0]]);return marker};marker.setZIndexOffset=n=>{el.style.zIndex=String(1000+n);return marker};
+ marker.bindPopup=html=>{marker.setPopup(new maplibregl.Popup({offset:14,closeButton:false}).setHTML(html));return marker};
+ return marker;
+}
+function createGeoJsonOverlay(geometry,style){
+ const id='route-tracker-line-'+Math.random().toString(36).slice(2);let removed=false,added=false;
+ const add=()=>{if(removed||added||!map.isStyleLoaded())return;try{map.addSource(id,{type:'geojson',data:{type:'Feature',properties:{},geometry}});map.addLayer({id,type:'line',source:id,layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':style.color||'#2563eb','line-width':style.weight||5,'line-opacity':style.opacity??0.85}});added=true}catch(err){console.warn('Could not draw route overlay:',err)}};
+ if(map.isStyleLoaded())add();else map.once('load',add);
+ const coords=geometry.type==='LineString'?geometry.coordinates:geometry.coordinates.flat(Infinity);
+ const bounds=new maplibregl.LngLatBounds();coords.forEach(c=>{if(Array.isArray(c)&&c.length>=2&&Number.isFinite(c[0])&&Number.isFinite(c[1]))bounds.extend(c)});
+ return {addTo(){add();return this},getBounds(){return bounds},remove(){removed=true;if(added){if(map.getLayer(id))map.removeLayer(id);if(map.getSource(id))map.removeSource(id);added=false}}};
+}
+function removeMapOverlay(layer){if(layer?.remove)layer.remove()}
+function mapFitPoints(valid,padding=24,maxZoom=13){if(!valid.length)return;const b=new maplibregl.LngLatBounds();valid.forEach(p=>b.extend([p.lon,p.lat]));map.fitBounds(b,{padding,maxZoom,duration:500})}
 function saveData(){localStorage.setItem('rct_points',JSON.stringify(points));localStorage.setItem('rct_runs',JSON.stringify(runs));localStorage.setItem('rct_routes',JSON.stringify(routes))}
 function normalizePoint(p){
  if(typeof p==='string')return {name:p,locality:'',lat:0,lon:0,type:'checkpoint'};
@@ -240,7 +270,7 @@ window.editPointAddress=async i=>{if(activeRun)return alert('Route editing is lo
   refreshPoints();
   renderHistory();
   renderStats();
-  map.setView([p.lat,p.lon],14);
+  map.easeTo({center:[p.lon,p.lat],zoom:14,duration:450});
  }catch(e){
   alert('Could not update address: '+e.message);
  }
@@ -261,11 +291,11 @@ window.renameGroup=i=>{if(activeRun)return alert('Route editing is locked during
  renderStats();
 };
 
-function redrawMarkers(){markers.forEach(m=>map.removeLayer(m));markers=[];points.forEach((p,i)=>{if(!p.lat||!p.lon)return;let color=p.type==='checkpoint'?'#1565c0':'#64748b';let icon=L.divIcon({className:'',html:`<div style="width:26px;height:26px;border-radius:50%;background:${color};border:3px solid white;box-shadow:0 1px 5px #0005;color:white;text-align:center;line-height:20px;font-weight:bold">${i+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]});let m=L.marker([p.lat,p.lon],{icon}).addTo(map).bindPopup(`${i+1}. ${safe(pointShort(p))}<br>${p.type==='checkpoint'?'Timing checkpoint':'Small dot'}`);m.pointIndex=i;markers.push(m)})}
+function redrawMarkers(){markers.forEach(removeMapOverlay);markers=[];points.forEach((p,i)=>{if(!p.lat||!p.lon)return;let color=p.type==='checkpoint'?'#1565c0':'#64748b';let icon=createMapIcon({html:`<div style="width:26px;height:26px;border-radius:50%;background:${color};border:3px solid white;box-shadow:0 1px 5px #0005;color:white;text-align:center;line-height:20px;font-weight:bold">${i+1}</div>`,iconSize:[26,26]});let m=createMapMarker([p.lat,p.lon],{icon}).bindPopup(`${i+1}. ${safe(pointShort(p))}<br>${p.type==='checkpoint'?'Timing checkpoint':'Minor checkpoint'}`);m.pointIndex=i;markers.push(m)})}
 async function geocode(q){let url='https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=1&q='+encodeURIComponent(q);let r=await fetch(url);if(!r.ok)throw new Error('Address lookup failed');let d=await r.json();if(!d.length)throw new Error('Address not found. Try a more specific address.');return d[0]}
-$('addPoint').onclick=async()=>{if(activeRun)return alert('Route editing is locked during an active run.');let q=$('address').value.trim();if(!q)return alert('Enter an address first.');$('addPoint').disabled=true;try{let result=await geocode(q);let a=result.address||{};let locality=a.village||a.hamlet||a.town||a.suburb||a.city_district||a.city||a.municipality||'';points.push({name:result.display_name,locality,lat:+result.lat,lon:+result.lon,type:$('pointType').value,radiusMeters:25,radiusCustomized:false});$('address').value='';refreshPoints();map.setView([result.lat,result.lon],13)}catch(e){alert(e.message)}finally{$('addPoint').disabled=false}};
-$('routeMap').onclick=async()=>{if(activeRun)return alert('Route editing is locked during an active run.');let valid=points.filter(p=>p.lat&&p.lon);if(valid.length<2)return alert('Add at least two mapped points.');$('routeMap').disabled=true;try{let coords=valid.map(p=>`${p.lon},${p.lat}`).join(';');let r=await fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`);let d=await r.json();if(d.code!=='Ok')throw new Error(d.message||'Routing failed');if(routeLine)map.removeLayer(routeLine);routeLine=L.geoJSON(d.routes[0].geometry,{style:{color:'#2563eb',weight:5,opacity:.8}}).addTo(map);map.fitBounds(routeLine.getBounds(),{padding:[20,20]});alert(`Road route drawn. Estimated driving time: ${fmt(d.routes[0].duration*1000)}. Estimated distance: ${(d.routes[0].distance/1000).toFixed(1)} km.`)}catch(e){alert('Could not calculate route: '+e.message)}finally{$('routeMap').disabled=false}};
-$('clearPoints').onclick=()=>{if(activeRun)return alert('Route editing is locked during an active run.');if(confirm('Remove all points from the current route?')){points=[];if(routeLine){map.removeLayer(routeLine);routeLine=null}refreshPoints()}};
+$('addPoint').onclick=async()=>{if(activeRun)return alert('Route editing is locked during an active run.');let q=$('address').value.trim();if(!q)return alert('Enter an address first.');$('addPoint').disabled=true;try{let result=await geocode(q);let a=result.address||{};let locality=a.village||a.hamlet||a.town||a.suburb||a.city_district||a.city||a.municipality||'';points.push({name:result.display_name,locality,lat:+result.lat,lon:+result.lon,type:$('pointType').value,radiusMeters:25,radiusCustomized:false});$('address').value='';refreshPoints();map.easeTo({center:[+result.lon,+result.lat],zoom:13,duration:450})}catch(e){alert(e.message)}finally{$('addPoint').disabled=false}};
+$('routeMap').onclick=async()=>{if(activeRun)return alert('Route editing is locked during an active run.');let valid=points.filter(p=>p.lat&&p.lon);if(valid.length<2)return alert('Add at least two mapped points.');$('routeMap').disabled=true;try{let coords=valid.map(p=>`${p.lon},${p.lat}`).join(';');let r=await fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`);let d=await r.json();if(d.code!=='Ok')throw new Error(d.message||'Routing failed');if(routeLine)removeMapOverlay(routeLine);routeLine=createGeoJsonOverlay(d.routes[0].geometry,{color:'#2563eb',weight:5,opacity:.8}).addTo(map);map.fitBounds(routeLine.getBounds(),{padding:20,duration:600});alert(`Road route drawn. Estimated driving time: ${fmt(d.routes[0].duration*1000)}. Estimated distance: ${(d.routes[0].distance/1000).toFixed(1)} km.`)}catch(e){alert('Could not calculate route: '+e.message)}finally{$('routeMap').disabled=false}};
+$('clearPoints').onclick=()=>{if(activeRun)return alert('Route editing is locked during an active run.');if(confirm('Remove all points from the current route?')){points=[];if(routeLine){removeMapOverlay(routeLine);routeLine=null}refreshPoints()}};
 $('routeName').addEventListener('input',()=>{if(activeRun){$('routeName').value=activeRun.routeName;return}renderComparison()});$('savedRoutes').addEventListener('change',()=>{if(activeRun){$('savedRoutes').value=activeRun.routeName;return}const n=$('savedRoutes').value;if(n)$('routeName').value=n;renderComparison()});
 $('saveRoute').onclick=()=>{if(activeRun)return alert('Route editing is locked during an active run.');let n=$('routeName').value.trim();if(!n)return alert('Give this route a name.');routes[n]=points.map(p=>({...p}));refreshRouteSelect();$('savedRoutes').value=n;saveData();alert('Route saved on this device.')};
 $('loadRoute').onclick=()=>{if(activeRun)return alert('Route editing is locked during an active run.');
@@ -274,11 +304,11 @@ $('loadRoute').onclick=()=>{if(activeRun)return alert('Route editing is locked d
  if(!loaded.length)return alert('This saved route contains no readable locations. It may use an older backup format that needs conversion.');
  if(activeRun)return alert('Finish or stop the active run before loading another route.');
  $('routeName').value=n;points=loaded.map(p=>({...p}));
- if(routeLine){map.removeLayer(routeLine);routeLine=null}
+ if(routeLine){removeMapOverlay(routeLine);routeLine=null}
  $('address').value='';
  refreshPoints();
  const valid=points.filter(p=>p.lat&&p.lon);
- if(valid.length){const bounds=L.latLngBounds(valid.map(p=>[p.lat,p.lon]));map.fitBounds(bounds,{padding:[24,24],maxZoom:13})}
+ if(valid.length){mapFitPoints(valid,24,13)}
  saveData();renderComparison();
  $('status').textContent=`Loaded route: ${n} (${points.length} locations)`;
 };
@@ -303,8 +333,8 @@ function completeNextSection(now=Date.now(),source='manual'){
 }
 
 function targetForActive(){if(!activeRun)return null;return activeRun.sequence[activeRun.nextCp]||null}
-function clearNavLine(){if(navRouteLine){map.removeLayer(navRouteLine);navRouteLine=null}}
-function updateGpsArrowOrientation(){if(!userMarker)return;const angle=mapHeadingUp?0:lastGpsHeading;const html=`<div style="width:34px;height:34px;transform:rotate(${angle}deg);filter:drop-shadow(0 1px 3px #0008)"><svg viewBox="0 0 34 34" width="34" height="34"><path d="M17 2 L29 29 L17 23 L5 29 Z" fill="#f97316" stroke="white" stroke-width="3" stroke-linejoin="round"/></svg></div>`;userMarker.setIcon(L.divIcon({className:'gps-direction-icon',html,iconSize:[34,34],iconAnchor:[17,17]}))}
+function clearNavLine(){if(navRouteLine){removeMapOverlay(navRouteLine);navRouteLine=null}}
+function updateGpsArrowOrientation(){if(!userMarker)return;const angle=mapHeadingUp?0:lastGpsHeading;const html=`<div style="width:34px;height:34px;transform:rotate(${angle}deg);filter:drop-shadow(0 1px 3px #0008)"><svg viewBox="0 0 34 34" width="34" height="34"><path d="M17 2 L29 29 L17 23 L5 29 Z" fill="#f97316" stroke="white" stroke-width="3" stroke-linejoin="round"/></svg></div>`;userMarker.setIcon(createMapIcon({html,iconSize:[34,34]}))}
 function etaClock(durationMs){
  const arrival=new Date(Date.now()+Math.max(0,durationMs));
  const lang=currentLanguage();
@@ -404,11 +434,11 @@ function updateGpsMap(here,speedMps=null,heading=null){
  if(candidateHeading!==null)smoothGpsHeading(candidateHeading);
  if(filteredGpsHeading!==null)lastGpsHeading=filteredGpsHeading;
 
- const arrowAngle=mapHeadingUp?(map.getBearing?.()||0)+lastGpsHeading:lastGpsHeading;
+ const arrowAngle=mapHeadingUp?0:lastGpsHeading;
  const arrowHtml=`<div style="width:34px;height:34px;transform:rotate(${arrowAngle}deg);filter:drop-shadow(0 1px 3px #0008)"><svg viewBox="0 0 34 34" width="34" height="34"><path d="M17 2 L29 29 L17 23 L5 29 Z" fill="#f97316" stroke="white" stroke-width="3" stroke-linejoin="round"/></svg></div>`;
- const arrowIcon=L.divIcon({className:'gps-direction-icon',html:arrowHtml,iconSize:[34,34],iconAnchor:[17,17]});
+ const arrowIcon=createMapIcon({html:arrowHtml,iconSize:[34,34]});
  if(!userMarker){
-  userMarker=L.marker([here.lat,here.lon],{icon:arrowIcon,zIndexOffset:1000,interactive:true}).addTo(map).bindPopup('Your GPS location');
+  userMarker=createMapMarker([here.lat,here.lon],{icon:arrowIcon,zIndexOffset:1000,interactive:true}).bindPopup('Your GPS location');
  }else{
   userMarker.setLatLng([here.lat,here.lon]);
   userMarker.setIcon(arrowIcon);
@@ -422,7 +452,7 @@ function updateGpsMap(here,speedMps=null,heading=null){
   lastZoomBand=desiredZoom;
   pendingZoomBand=null;
   lastZoomChangeAt=now;
-  map.setView([here.lat,here.lon],desiredZoom,{animate:false});
+  map.easeTo({center:[here.lon,here.lat],zoom:desiredZoom,bearing:mapHeadingUp?(filteredGpsHeading??map.getBearing()):0,pitch:map3dEnabled?55:0,duration:firstFix?0:450,essential:true});
  }else{
   if(desiredZoom!==lastZoomBand){
    if(pendingZoomBand!==desiredZoom){pendingZoomBand=desiredZoom;pendingZoomSince=now;}
@@ -431,26 +461,23 @@ function updateGpsMap(here,speedMps=null,heading=null){
     pendingZoomBand=null;
     lastZoomChangeAt=now;
     map.stop();
-    map.setView([here.lat,here.lon],desiredZoom,{animate:false});
+    map.easeTo({center:[here.lon,here.lat],zoom:desiredZoom,bearing:mapHeadingUp?(filteredGpsHeading??map.getBearing()):0,pitch:map3dEnabled?55:0,duration:firstFix?0:450,essential:true});
    }else{
-    map.panTo([here.lat,here.lon],{animate:false});
+    map.easeTo({center:[here.lon,here.lat],bearing:mapHeadingUp?(filteredGpsHeading??map.getBearing()):0,pitch:map3dEnabled?55:0,duration:450,essential:true});
    }
   }else{
    pendingZoomBand=null;
-   map.panTo([here.lat,here.lon],{animate:false});
+   map.easeTo({center:[here.lon,here.lat],bearing:mapHeadingUp?(filteredGpsHeading??map.getBearing()):0,pitch:map3dEnabled?55:0,duration:450,essential:true});
   }
- }
- if(mapHeadingUp&&typeof map.setHeading==='function'&&filteredGpsHeading!==null){
-  map.setHeading(filteredGpsHeading,{ease:0.12,deadzone:2.5});
  }
  updateRunEta();
  updateRunMarkers();
  updateNavigation(here,firstFix);
 }
-function updateRunMarkers(){if(!activeRun)return;const seq=activeRun.sequence,completed=new Set();seq.slice(0,activeRun.nextCp).forEach(it=>{if(it.type==='area')it.members.forEach(m=>completed.add(m.index));else completed.add(it.index)});const target=seq[activeRun.nextCp];markers.forEach(m=>{const i=m.pointIndex;const p=points[i];let color=completed.has(i)?'#16a34a':(target&&target.index===i?'#2563eb':'#9ca3af');const icon=L.divIcon({className:'',html:`<div style="width:26px;height:26px;border-radius:50%;background:${color};border:3px solid white;box-shadow:0 1px 5px #0005;color:white;text-align:center;line-height:20px;font-weight:bold">${i+1}</div>`,iconSize:[26,26],iconAnchor:[13,13]});m.setIcon(icon)});updateStopStatuses()}
-function updateNavigation(here,force){const target=targetForActive();if(!target){$('navTitle').textContent=activeRun?'Route completed':'Next checkpoint: —';$('navDistance').textContent=activeRun?'All timed sections completed':'Start a route for navigation';$('navInstruction').textContent='';clearNavLine();return}const dist=distanceM(here,target);$('navTitle').textContent=`Next: ${nextLabel(activeRun.sequence[activeRun.nextCp])}`;$('navDistance').textContent=`${dist>=1000?(dist/1000).toFixed(1)+' km':Math.round(dist)+' m'} away`;const now=Date.now();if(!force&&now-lastNavFetch<45000)return;lastNavFetch=now;const requestKey=`${activeRun.nextCp}:${Math.round(here.lat*1000)}:${Math.round(here.lon*1000)}`;if(navRequestKey===requestKey&&!force)return;navRequestKey=requestKey;$('navInstruction').textContent='';const coords=`${here.lon},${here.lat};${target.lon},${target.lat}`;fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true`).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(d=>{if(!activeRun||activeRun.nextCp!==Number(requestKey.split(':')[0])||!d.routes?.[0])return;const route=d.routes[0],steps=route.legs?.[0]?.steps||[],step=steps.find(x=>x.maneuver?.type!=='depart')||steps[0];let instruction='Follow the highlighted road route';if(step){const type=step.maneuver?.type||'continue',mod=step.maneuver?.modifier||'',street=step.name||'';instruction=(type==='arrive'?'Arrive':type==='turn'?'Turn '+mod:type==='roundabout'?'Enter roundabout':'Continue '+(mod?mod+' ':''))+(street?' onto '+street:'');if(type==='arrive')instruction='You are at the checkpoint'}$('navInstruction').textContent=instruction+` · ${(route.distance/1000).toFixed(1)} km road route`;if(navRouteLine)map.removeLayer(navRouteLine);navRouteLine=L.geoJSON(route.geometry,{style:{color:'#2563eb',weight:6,opacity:.9}}).addTo(map);}).catch(()=>{if($('navInstruction').textContent.trim()==='')$('navInstruction').textContent='Road directions temporarily unavailable.'})}
+function updateRunMarkers(){if(!activeRun)return;const seq=activeRun.sequence,completed=new Set();seq.slice(0,activeRun.nextCp).forEach(it=>{if(it.type==='area')it.members.forEach(m=>completed.add(m.index));else completed.add(it.index)});const target=seq[activeRun.nextCp];markers.forEach(m=>{const i=m.pointIndex;const color=completed.has(i)?'#16a34a':(target&&target.index===i?'#2563eb':'#9ca3af');const icon=createMapIcon({html:`<div style="width:26px;height:26px;border-radius:50%;background:${color};border:3px solid white;box-shadow:0 1px 5px #0005;color:white;text-align:center;line-height:20px;font-weight:bold">${i+1}</div>`,iconSize:[26,26]});m.setIcon(icon)});updateStopStatuses()}
+function updateNavigation(here,force){const target=targetForActive();if(!target){$('navTitle').textContent=activeRun?'Route completed':'Next checkpoint: —';$('navDistance').textContent=activeRun?'All timed sections completed':'Start a route for navigation';$('navInstruction').textContent='';clearNavLine();return}const dist=distanceM(here,target);$('navTitle').textContent=`Next: ${nextLabel(activeRun.sequence[activeRun.nextCp])}`;$('navDistance').textContent=`${dist>=1000?(dist/1000).toFixed(1)+' km':Math.round(dist)+' m'} away`;const now=Date.now();if(!force&&now-lastNavFetch<45000)return;lastNavFetch=now;const requestKey=`${activeRun.nextCp}:${Math.round(here.lat*1000)}:${Math.round(here.lon*1000)}`;if(navRequestKey===requestKey&&!force)return;navRequestKey=requestKey;$('navInstruction').textContent='';const coords=`${here.lon},${here.lat};${target.lon},${target.lat}`;fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true`).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(d=>{if(!activeRun||activeRun.nextCp!==Number(requestKey.split(':')[0])||!d.routes?.[0])return;const route=d.routes[0],steps=route.legs?.[0]?.steps||[],step=steps.find(x=>x.maneuver?.type!=='depart')||steps[0];let instruction='Follow the highlighted road route';if(step){const type=step.maneuver?.type||'continue',mod=step.maneuver?.modifier||'',street=step.name||'';instruction=(type==='arrive'?'Arrive':type==='turn'?'Turn '+mod:type==='roundabout'?'Enter roundabout':'Continue '+(mod?mod+' ':''))+(street?' onto '+street:'');if(type==='arrive')instruction='You are at the checkpoint'}$('navInstruction').textContent=instruction+` · ${(route.distance/1000).toFixed(1)} km road route`;if(navRouteLine)removeMapOverlay(navRouteLine);navRouteLine=createGeoJsonOverlay(route.geometry,{color:'#2563eb',weight:6,opacity:.9}).addTo(map);}).catch(()=>{if($('navInstruction').textContent.trim()==='')$('navInstruction').textContent='Road directions temporarily unavailable.'})}
 function lockRouteEditor(locked){['routeName','saveRoute','savedRoutes','loadRoute','deleteRoute','address','pointType','addPoint','routeMap','clearPoints','groupSelected','ungroupSelected'].forEach(id=>$(id).disabled=locked);document.querySelectorAll('#stops button').forEach(b=>b.disabled=locked);$('editLockNote').textContent=locked?'Route editing is locked until you finish this run.':'Add addresses in route order. Public geocoding/routing services have usage limits; please avoid bulk searches.'}
-function resetRunMap(){clearNavLine();if(userMarker){map.removeLayer(userMarker);userMarker=null}lastGpsPosition=null;redrawMarkers();document.querySelectorAll('#stops .stop').forEach(el=>el.classList.remove('completed','current'));document.querySelectorAll('#stops .groupbox').forEach(el=>el.classList.remove('area-completed','area-current'))}
+function resetRunMap(){clearNavLine();if(userMarker){removeMapOverlay(userMarker);userMarker=null}lastGpsPosition=null;redrawMarkers();document.querySelectorAll('#stops .stop').forEach(el=>el.classList.remove('completed','current'));document.querySelectorAll('#stops .groupbox').forEach(el=>el.classList.remove('area-completed','area-current'))}
 
 function startGps(){if(!navigator.geolocation){$('status').textContent='GPS unavailable; use manual buttons.';return}if(gpsWatch!==null)navigator.geolocation.clearWatch(gpsWatch);gpsWatch=navigator.geolocation.watchPosition(pos=>{if(!activeRun||activeRun.pausedAt)return;let item=activeRun.sequence[activeRun.nextCp];if(!item)return;let here={lat:pos.coords.latitude,lon:pos.coords.longitude},radius=Number(item.radiusMeters)||25;updateGpsMap(here,pos.coords.speed,pos.coords.heading);const now=Date.now(),accuracy=Number(pos.coords.accuracy)||999;const projection=projectGpsToRoute(here);let candidateKm=projection.km,offRoute=projection.distance>120||accuracy>80;
  // A first GPS fix must be near the route start; this prevents a remote/poor fix from jumping progress forward.
