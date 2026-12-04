@@ -133,7 +133,7 @@ $('mapOrientationToggle').addEventListener('click',()=>{mapHeadingUp=!mapHeading
 $('map3dToggle').addEventListener('click',()=>{map3dEnabled=!map3dEnabled;localStorage.setItem('rct_map_3d',String(map3dEnabled));map.easeTo({pitch:map3dEnabled?55:0,duration:650});update3dButton()});
 $('languageSelect').addEventListener('change',e=>{const lang=e.target.value;localStorage.setItem('rct_language',lang);const u=new URL(location.href);u.searchParams.set('lang',lang);history.replaceState(null,'',u);applyLanguage()});
 let points=[],runs=[],routes={},activeRun=null,clockInterval=null,routeLine=null,markers=[],gpsWatch=null,selectedPoints=new Set(),userMarker=null,navRouteLine=null,lastNavFetch=0,lastGpsPosition=null,navRequestKey=null,navLastOrigin=null,navTargetKey=null,navRequestId=0,routeCumulativeMeters=[],routeDistanceReady=false,routeGeometry=null,routeGeometryCum=[],lastGpsHeading=0;let wakeLock=null,selectedCompareRoute=localStorage.getItem('rct_compare_route')||null;let historyBaselineId=null,historyCompareId=null,historyDetailId=null,historyMonthByRoute={},historyDayByRoute={},historyOpenByRoute={};let gpsLastAcceptedAt=0,gpsLastAcceptedKm=null,gpsLastAcceptedPosition=null,gpsInitialized=false;
-let mapHeadingUp=localStorage.getItem('rct_map_heading_up')==='true';
+let mapHeadingUp=localStorage.getItem('rct_map_heading_up')!=='false';
 let map3dEnabled=localStorage.getItem('rct_map_3d')==='true';
 let filteredGpsHeading=null,lastZoomBand=null,pendingZoomBand=null,pendingZoomSince=0,lastZoomChangeAt=0;
 const map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[5.3,52.2],zoom:7,pitch:map3dEnabled?55:0,bearing:0,maxPitch:60,dragRotate:true,touchPitch:true,attributionControl:true,antialias:true});
@@ -149,9 +149,11 @@ map.on('load',()=>{
 });
 updateMapOrientationButton();update3dButton();
 function createMapIcon({html,iconSize=[26,26]}){return {html,size:iconSize}}
-function createMapMarker(latlng,{icon,zIndexOffset=0,interactive=true}={}){
+function createMapMarker(latlng,{icon,zIndexOffset=0,interactive=true,rotationAlignment='viewport',pitchAlignment='viewport'}={}){
  const el=document.createElement('div');el.className='map-marker';el.style.width=(icon?.size?.[0]||26)+'px';el.style.height=(icon?.size?.[1]||26)+'px';el.style.pointerEvents=interactive?'auto':'none';el.innerHTML=icon?.html||'';
- const marker=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([latlng[1],latlng[0]]).addTo(map);
+ // Keep marker artwork aligned to the screen. The GPS arrow's own CSS rotation
+ // then has one clear reference frame, independent of map bearing and 3D pitch.
+ const marker=new maplibregl.Marker({element:el,anchor:'center',rotationAlignment,pitchAlignment}).setLngLat([latlng[1],latlng[0]]).addTo(map);
  marker.pointIndex=undefined;marker._trackerElement=el;marker.setIcon=next=>{el.innerHTML=next?.html||'';el.style.width=(next?.size?.[0]||26)+'px';el.style.height=(next?.size?.[1]||26)+'px';return marker};
  marker.setLatLng=next=>{marker.setLngLat([next[1],next[0]]);return marker};marker.setZIndexOffset=n=>{el.style.zIndex=String(1000+n);return marker};
  marker.bindPopup=html=>{marker.setPopup(new maplibregl.Popup({offset:14,closeButton:false}).setHTML(html));return marker};
@@ -420,8 +422,10 @@ function smoothGpsHeading(nextHeading){
  nextHeading=normalizeAngle(nextHeading);
  if(filteredGpsHeading===null){filteredGpsHeading=nextHeading;return}
  const diff=angleDifference(filteredGpsHeading,nextHeading);
- if(Math.abs(diff)>100)return;
- filteredGpsHeading=normalizeAngle(filteredGpsHeading+diff*0.22);
+ // Follow turns in the shortest direction. The previous 100-degree rejection
+ // could ignore genuine sharp turns, while 22% smoothing made the map lag.
+ const alpha=Math.abs(diff)>55?0.72:0.58;
+ filteredGpsHeading=normalizeAngle(filteredGpsHeading+diff*alpha);
 }
 function getZoomBand(kmh){
  if(lastZoomBand===null)return kmh<=50?17:kmh<=70?16:kmh<95?15:14;
@@ -452,7 +456,7 @@ function updateGpsMap(here,speedMps=null,heading=null){
  const arrowHtml=`<div style="width:34px;height:34px;transform:rotate(${arrowAngle}deg);filter:drop-shadow(0 1px 3px #0008)"><svg viewBox="0 0 34 34" width="34" height="34"><path d="M17 2 L29 29 L17 23 L5 29 Z" fill="#f97316" stroke="white" stroke-width="3" stroke-linejoin="round"/></svg></div>`;
  const arrowIcon=createMapIcon({html:arrowHtml,iconSize:[34,34]});
  if(!userMarker){
-  userMarker=createMapMarker([here.lat,here.lon],{icon:arrowIcon,zIndexOffset:1000,interactive:true}).bindPopup('Your GPS location');
+  userMarker=createMapMarker([here.lat,here.lon],{icon:arrowIcon,zIndexOffset:1000,interactive:true,rotationAlignment:'viewport',pitchAlignment:'viewport'}).bindPopup('Your GPS location');
  }else{
   userMarker.setLatLng([here.lat,here.lon]);
   userMarker.setIcon(arrowIcon);
@@ -466,7 +470,7 @@ function updateGpsMap(here,speedMps=null,heading=null){
   lastZoomBand=desiredZoom;
   pendingZoomBand=null;
   lastZoomChangeAt=now;
-  map.easeTo({center:[here.lon,here.lat],zoom:desiredZoom,bearing:mapHeadingUp?(filteredGpsHeading??map.getBearing()):0,pitch:map3dEnabled?55:0,duration:firstFix?0:450,essential:true});
+  map.easeTo({center:[here.lon,here.lat],zoom:desiredZoom,bearing:mapHeadingUp?(filteredGpsHeading??map.getBearing()):0,pitch:map3dEnabled?55:0,duration:firstFix?0:180,essential:true});
  }else{
   if(desiredZoom!==lastZoomBand){
    if(pendingZoomBand!==desiredZoom){pendingZoomBand=desiredZoom;pendingZoomSince=now;}
@@ -475,13 +479,13 @@ function updateGpsMap(here,speedMps=null,heading=null){
     pendingZoomBand=null;
     lastZoomChangeAt=now;
     map.stop();
-    map.easeTo({center:[here.lon,here.lat],zoom:desiredZoom,bearing:mapHeadingUp?(filteredGpsHeading??map.getBearing()):0,pitch:map3dEnabled?55:0,duration:firstFix?0:450,essential:true});
+    map.easeTo({center:[here.lon,here.lat],zoom:desiredZoom,bearing:mapHeadingUp?(filteredGpsHeading??map.getBearing()):0,pitch:map3dEnabled?55:0,duration:firstFix?0:180,essential:true});
    }else{
-    map.easeTo({center:[here.lon,here.lat],bearing:mapHeadingUp?(filteredGpsHeading??map.getBearing()):0,pitch:map3dEnabled?55:0,duration:450,essential:true});
+    map.easeTo({center:[here.lon,here.lat],bearing:mapHeadingUp?(filteredGpsHeading??map.getBearing()):0,pitch:map3dEnabled?55:0,duration:180,essential:true});
    }
   }else{
    pendingZoomBand=null;
-   map.easeTo({center:[here.lon,here.lat],bearing:mapHeadingUp?(filteredGpsHeading??map.getBearing()):0,pitch:map3dEnabled?55:0,duration:450,essential:true});
+   map.easeTo({center:[here.lon,here.lat],bearing:mapHeadingUp?(filteredGpsHeading??map.getBearing()):0,pitch:map3dEnabled?55:0,duration:180,essential:true});
   }
  }
  updateRunEta();
