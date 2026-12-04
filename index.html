@@ -137,6 +137,7 @@ let mapHeadingUp=localStorage.getItem('rct_map_heading_up')!=='false';
 let map3dEnabled=localStorage.getItem('rct_map_3d')==='true';
 let filteredGpsHeading=null,lastZoomBand=null,pendingZoomBand=null,pendingZoomSince=0,lastZoomChangeAt=0,gpsMarkerAnimationFrame=null;
 const map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[5.3,52.2],zoom:7,pitch:map3dEnabled?55:0,bearing:0,maxPitch:60,dragRotate:true,touchPitch:true,attributionControl:true,antialias:true});
+window.routeTrackerMap=map; // Temporary console access for zoom testing
 map.addControl(new maplibregl.NavigationControl({showCompass:true,showZoom:true,visualizePitch:true}),'top-right');
 map.on('error',e=>{console.warn('MapLibre map error:',e.error||e);});
 map.on('load',()=>{
