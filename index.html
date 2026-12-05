@@ -16,7 +16,7 @@ h2{font-size:1rem;margin:0 0 10px}
 input,select,button{font:inherit;border-radius:10px;border:1px solid #cbd5e1;padding:10px;background:white;color:inherit}
 input{min-width:0;flex:1}button{cursor:pointer;font-weight:600}button.primary{background:#1767d1;color:white;border-color:#1767d1}button.warn{background:#fff2e5;border-color:#fed7aa;color:#9a3412}button.small{padding:7px 9px;font-size:.85rem}
 #map{height:330px;border-radius:12px;z-index:1;overflow:hidden}.maplibregl-ctrl-attrib{font-size:10px}.map-marker{display:block;cursor:pointer;user-select:none}.maplibregl-popup-content{font:13px system-ui,sans-serif;border-radius:9px;padding:9px 12px}.maplibregl-ctrl-group button{width:30px;height:30px}
-#navCard{margin:10px 0;padding:12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px}#navTitle{font-size:1.05rem;font-weight:750}#navDistance{font-size:1.4rem;font-weight:800;margin:4px 0}#navInstruction{font-size:.9rem;color:#334155;min-height:1.3em}#activeRunControls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#runPanel{scroll-margin-top:10px}
+#navCard{margin:10px 0;padding:12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px}#navTitle{font-size:.82rem;font-weight:750;color:#475569;margin-bottom:7px}#navManeuver{display:flex;align-items:center;gap:12px;min-width:0}#navManeuverIcon{width:54px;height:54px;flex:0 0 54px;display:grid;place-items:center;border-radius:12px;background:#dbeafe;color:#1d4ed8;font-size:2rem;font-weight:800;line-height:1}#navManeuverText{min-width:0}#navDistance{font-size:1.35rem;font-weight:850;line-height:1.1;margin:0 0 4px;font-variant-numeric:tabular-nums}#navInstruction{font-size:.92rem;font-weight:700;color:#1e293b;min-height:1.2em}#navRoadDistance{font-size:.72rem;color:#64748b;margin-top:7px}#activeRunControls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#runPanel{scroll-margin-top:10px}
 .stop{flex-wrap:wrap}.stop .info{flex:1 0 100%;min-width:0;order:3}.stop .num{order:2}.stop .drag-handle{order:1}.stop .badge{order:4;margin-left:auto}.stop .stop-actions{order:5;display:flex;flex-wrap:wrap;gap:6px;width:100%;padding-left:32px}
 .stop .name{font-size:.98rem;line-height:1.35;margin-bottom:3px}
 .stop button{min-height:34px}
@@ -67,7 +67,7 @@ body[data-theme="dark"] button.warn{background:#422c20;border-color:#9a5b2b;colo
 body[data-theme="dark"] header #languageSelect{background:#374151;color:#e5e7eb;border-color:#4b5563}
 body[data-theme="dark"] header #languageSelect option{background:#374151;color:#e5e7eb}
 body[data-theme="dark"] #navCard{background:#172b45;border-color:#315a8a}
-body[data-theme="dark"] #navInstruction{color:#cbd5e1}
+body[data-theme="dark"] #navTitle,body[data-theme="dark"] #navRoadDistance{color:#aebdd0}body[data-theme="dark"] #navInstruction{color:#f1f5f9}body[data-theme="dark"] #navManeuverIcon{background:#1e4770;color:#7dd3fc}
 body[data-theme="dark"] .run-controls-panel{background:#263244;border-color:#40516a}
 body[data-theme="dark"] .run-eta{background:#1b2c43}
 body[data-theme="dark"] .run-eta-label{color:#9ca3af}
@@ -109,16 +109,28 @@ body[data-theme="dark"] .faster{color:#4ade80}body[data-theme="dark"] .slower{co
  body.landscape-running .map-title-row{position:absolute;z-index:5;top:7px;left:8px;right:8px;margin:0;pointer-events:none}
  body.landscape-running .map-title-row h2{display:none}
  body.landscape-running #map{height:100dvh;min-height:0;max-height:none;border-radius:0}
- body.landscape-running #navCard{position:absolute;z-index:6;left:10px;bottom:10px;width:min(56vw,480px);margin:0;padding:9px 12px;background:#172b45eF;border-color:#ffffff55;color:#fff;box-shadow:0 2px 12px #0005;backdrop-filter:blur(9px)}
- body.landscape-running #navTitle{font-size:.88rem}body.landscape-running #navDistance{font-size:1.2rem;margin:1px 0}body.landscape-running #navInstruction{font-size:.76rem;color:#e2e8f0;min-height:0}
- body.landscape-running #runPanel{position:absolute;z-index:6;top:48px;left:10px;width:min(43vw,330px);margin:0;padding:8px 10px;background:#172b45eF;border-color:#ffffff55;color:#fff;box-shadow:0 2px 12px #0005;backdrop-filter:blur(9px)}
+ body.landscape-running #navCard{position:absolute;z-index:6;right:10px;bottom:10px;left:auto;width:min(38vw,340px);margin:0;padding:10px 12px;background:#172b45f2;border-color:#ffffff55;color:#fff;box-shadow:0 2px 12px #0005;backdrop-filter:blur(9px)}
+ body.landscape-running #navTitle{font-size:.72rem;color:#cbd5e1;margin-bottom:5px}body.landscape-running #navManeuver{gap:9px}body.landscape-running #navManeuverIcon{width:48px;height:48px;flex-basis:48px;font-size:1.8rem;background:#1e4770;color:#7dd3fc}body.landscape-running #navDistance{font-size:1.28rem;margin:0 0 3px;color:#fff}body.landscape-running #navInstruction{font-size:.84rem;color:#fff;min-height:0}body.landscape-running #navRoadDistance{font-size:.68rem;color:#cbd5e1;margin-top:5px}
+ body.landscape-running #runPanel{position:absolute;z-index:6;top:8px;left:8px;width:min(36vw,300px);margin:0;padding:8px 10px;background:#172b45f2;border-color:#ffffff55;color:#fff;box-shadow:0 2px 12px #0005;backdrop-filter:blur(9px)}
  body.landscape-running .run-timer-top{display:flex;gap:8px;align-items:center}body.landscape-running .run-timer-main h2{font-size:.72rem;margin:0}body.landscape-running #timer{font-size:1.55rem;line-height:1.05}
  body.landscape-running .run-eta{display:none}body.landscape-running #status{font-size:.72rem;color:#e2e8f0;margin:4px 0}
  body.landscape-running #progressText{font-size:.68rem;color:#e2e8f0}body.landscape-running #progressPercent{font-size:.75rem}body.landscape-running .progress-wrap{height:6px;margin:4px 0}
  body.landscape-running #activeRunControls{margin-top:5px;gap:5px}body.landscape-running #activeRunControls button{font-size:.72rem;padding:5px 8px;min-height:0}
  body.landscape-running #runComparison,body.landscape-running #timingHint,body.landscape-running #routeMap,body.landscape-running #clearPoints,body.landscape-running .map-panel>p{display:none!important}
 }
-@media (orientation:landscape) and (max-height:600px) and (max-width:1000px){body.landscape-running #runPanel{max-width:42vw}}
+@media (orientation:landscape) and (max-height:600px) and (max-width:1000px){body.landscape-running #runPanel{max-width:36vw}}
+
+/* Compact lock and resize controls for movable landscape panels. */
+.panel-custom-tools{display:none}
+body.landscape-running .panel-custom-tools{display:flex;position:absolute;z-index:8;top:4px;right:4px;margin:0;pointer-events:none}
+body.landscape-running .panel-lock{pointer-events:auto;display:grid;place-items:center;width:27px;height:27px;min-height:27px;padding:0;border:1px solid #ffffff66;border-radius:8px;background:#172b45d9;color:#fff;font-size:14px;line-height:1;box-shadow:0 1px 5px #0005}
+body.landscape-running .panel-resize-handle{position:absolute;right:3px;bottom:3px;width:23px;height:23px;display:none;align-items:center;justify-content:center;color:#fff;background:#ffffff25;border:1px solid #ffffff55;border-radius:6px;cursor:nwse-resize;touch-action:none;user-select:none;font-size:15px;line-height:1;z-index:9}
+body.landscape-running .panel-floating.is-unlocked .panel-resize-handle{display:flex}
+body.landscape-running .panel-floating{min-width:190px;min-height:90px;max-width:85vw;max-height:85vh;overflow:auto;touch-action:pan-y}
+body.landscape-running .panel-floating.is-unlocked{outline:1px dashed #ffffff55}
+body.landscape-running .panel-floating.is-unlocked:not(:has(button:hover)){cursor:grab}
+body.landscape-running .panel-floating.is-unlocked .panel-lock{cursor:pointer}
+
 </style>
 </head>
 <body>
@@ -131,7 +143,7 @@ body[data-theme="dark"] .faster{color:#4ade80}body[data-theme="dark"] .slower{co
 <div class="row" style="margin-top:8px"><input id="address" placeholder="Enter an address or place"><select id="pointType" aria-label="Point type"><option value="checkpoint">Big point (timed)</option><option value="small">Small dot</option></select><button id="addPoint" class="primary">Add</button></div>
 <p class="note" id="editLockNote">Add addresses in route order. Public geocoding/routing services have usage limits; please avoid bulk searches.</p>
 </section>
-<section class="panel map-panel"><div class="map-title-row"><h2 data-i18n="mapNav">Map & navigation</h2></div><div id="map"></div><div id="navCard"><div id="navTitle">Next checkpoint: —</div><div id="navDistance">Start a route for navigation</div><div id="navInstruction">Road navigation will appear here while running.</div></div><div id="runPanel" class="run-controls-panel"><div class="run-timer-top"><div class="run-timer-main"><h2 data-i18n="timing">Route timer</h2><div id="timer">00:00:00</div></div><div id="runEta" class="run-eta" aria-live="polite"><div class="run-eta-item"><span id="etaNextLabel" class="run-eta-label">Next address</span><strong id="etaNext" class="run-eta-value">—</strong></div><div class="run-eta-item"><span id="etaPaceLabel" class="run-eta-label">Pace vs average</span><strong id="etaPace" class="run-eta-value">—</strong></div><div class="run-eta-item"><span id="etaFinishLabel" class="run-eta-label">Finish route</span><strong id="etaFinish" class="run-eta-value">—</strong></div></div></div><div id="status">No active run</div><div class="row" style="justify-content:space-between"><span id="progressText" class="note">No active route</span><strong id="progressPercent">0%</strong></div><div class="progress-wrap"><div id="progressBar" class="progress-bar"></div></div><div id="activeRunControls"><button id="startRun" class="primary">Start route</button><button id="pauseRun" disabled>Pause</button><button id="checkpoint" disabled>Arrived at next big point</button><button id="finishRun" disabled class="warn">Finish run</button></div><div id="runComparison" class="comparebox">Start a run to compare it with previous runs of this route.</div><p id="timingHint" class="note">GPS can automatically detect arrival at normal checkpoints and entry into/exit from grouped areas. Keep location permission enabled and the page open. The button remains available as a manual fallback.</p></div><div class="row" style="margin-top:8px"><button id="routeMap">Draw route</button><button id="clearPoints" class="warn">Clear points</button></div><p class="note">Route line is calculated through all points in the order you listed. Map tiles and routing require internet.</p></section>
+<section class="panel map-panel"><div class="map-title-row"><h2 data-i18n="mapNav">Map & navigation</h2></div><div id="map"></div><div id="navCard"><div id="navTitle">Next checkpoint: —</div><div id="navManeuver"><div id="navManeuverIcon" aria-hidden="true">↑</div><div id="navManeuverText"><div id="navDistance">Start a route for navigation</div><div id="navInstruction">Road navigation will appear here while running.</div></div></div><div id="navRoadDistance"></div></div><div id="runPanel" class="run-controls-panel"><div class="run-timer-top"><div class="run-timer-main"><h2 data-i18n="timing">Route timer</h2><div id="timer">00:00:00</div></div><div id="runEta" class="run-eta" aria-live="polite"><div class="run-eta-item"><span id="etaNextLabel" class="run-eta-label">Next address</span><strong id="etaNext" class="run-eta-value">—</strong></div><div class="run-eta-item"><span id="etaPaceLabel" class="run-eta-label">Pace vs average</span><strong id="etaPace" class="run-eta-value">—</strong></div><div class="run-eta-item"><span id="etaFinishLabel" class="run-eta-label">Finish route</span><strong id="etaFinish" class="run-eta-value">—</strong></div></div></div><div id="status">No active run</div><div class="row" style="justify-content:space-between"><span id="progressText" class="note">No active route</span><strong id="progressPercent">0%</strong></div><div class="progress-wrap"><div id="progressBar" class="progress-bar"></div></div><div id="activeRunControls"><button id="startRun" class="primary">Start route</button><button id="pauseRun" disabled>Pause</button><button id="checkpoint" disabled>Arrived at next big point</button><button id="finishRun" disabled class="warn">Finish run</button></div><div id="runComparison" class="comparebox">Start a run to compare it with previous runs of this route.</div><p id="timingHint" class="note">GPS can automatically detect arrival at normal checkpoints and entry into/exit from grouped areas. Keep location permission enabled and the page open. The button remains available as a manual fallback.</p></div><div class="row" style="margin-top:8px"><button id="routeMap">Draw route</button><button id="clearPoints" class="warn">Clear points</button></div><p class="note">Route line is calculated through all points in the order you listed. Map tiles and routing require internet.</p></section>
 <section class="panel route-panel"><h2 data-i18n="stops">Stops in order</h2><div class="row"><button id="groupSelected" class="primary">Group selected small dots</button><button id="ungroupSelected">Remove from group</button></div><div id="stops"></div><p class="note">Tap locations to select them (selected locations turn blue). Select at least two small dots to group them into one timed area. Drag the ☰ handle to reorder locations.</p></section>
 
 <section class="panel"><h2 data-i18n="stats">Stats</h2><div class="stats" id="stats"></div><div class="row" style="margin-top:9px"><button id="exportCsv">Export CSV</button><button id="exportBackup">Export backup (JSON)</button><button id="importBackup">Import backup</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></section>
@@ -162,7 +174,12 @@ function applyTheme(theme){document.body.dataset.theme=theme==='dark'?'dark':'li
 applyTheme(localStorage.getItem('rct_theme')||'light');
 $('themeToggle').addEventListener('click',()=>{const next=document.body.dataset.theme==='dark'?'light':'dark';applyTheme(next);if(next==='dark')applyCustomDarkMapPalette();else restoreOriginalMapPalette();refreshRouteOverlaysForTheme(next);});
 let lastHeaderScrollY=window.scrollY||0;window.addEventListener('scroll',()=>{const y=window.scrollY||0,header=document.querySelector('header');if(y<24||y<lastHeaderScrollY-4)header.classList.remove('controls-hidden');else if(y>90&&y>lastHeaderScrollY+2)header.classList.add('controls-hidden');lastHeaderScrollY=y},{passive:true});
-function updateLandscapeRunMode(){document.body.classList.toggle('landscape-running',!!activeRun&&window.matchMedia('(orientation:landscape) and (max-height:600px) and (max-width:1000px)').matches);if(activeRun)requestAnimationFrame(applyNavigationMapPadding);}
+function updateLandscapeRunMode(){
+ const landscape=!!activeRun&&window.matchMedia('(orientation:landscape) and (max-height:600px) and (max-width:1000px)').matches;
+ document.body.classList.toggle('landscape-running',landscape);
+ window.dispatchEvent(new Event('rct-layout-mode-change'));
+ if(activeRun)requestAnimationFrame(applyNavigationMapPadding);
+}
 window.addEventListener('resize',updateLandscapeRunMode);window.addEventListener('orientationchange',()=>setTimeout(updateLandscapeRunMode,150));
 let compassControlButton=null,threeDControlButton=null;
 function updateMapOrientationButton(){if(!compassControlButton)return;const label=mapHeadingUp?'Switch to north-up':'Switch to driving-direction-up';compassControlButton.title=label;compassControlButton.setAttribute('aria-label',label);compassControlButton.setAttribute('aria-pressed',String(mapHeadingUp))}
@@ -683,17 +700,34 @@ function updateGpsMap(here,speedMps=null,heading=null){
 }
 
 function updateRunMarkers(){if(!activeRun)return;const seq=activeRun.sequence,completed=new Set();seq.slice(0,activeRun.nextCp).forEach(it=>{if(it.type==='area')it.members.forEach(m=>completed.add(m.index));else completed.add(it.index)});const target=seq[activeRun.nextCp];markers.forEach(m=>{const i=m.pointIndex;const color=completed.has(i)?'#16a34a':(target&&target.index===i?'#2563eb':'#9ca3af');const icon=createMapIcon({html:`<div style="width:26px;height:26px;border-radius:50%;background:${color};border:3px solid white;box-shadow:0 1px 5px #0005;color:white;text-align:center;line-height:20px;font-weight:bold">${i+1}</div>`,iconSize:[26,26]});m.setIcon(icon)});updateStopStatuses()}
+function maneuverPresentation(step,approachMeters){
+ const m=step?.maneuver||{},type=m.type||'continue',mod=m.modifier||'';
+ const turnNames={left:'Turn left',right:'Turn right','slight left':'Keep left','slight right':'Keep right','sharp left':'Sharp left','sharp right':'Sharp right','uturn':'Make a U-turn'};
+ let label='Continue',symbol='↑';
+ if(type==='arrive'){label='You are at the checkpoint';symbol='●'}
+ else if(type==='roundabout'||type==='rotary'||type==='roundabout turn'){
+  const exit=Number(m.exit);label=Number.isFinite(exit)&&exit>0?`Take ${exit}${exit===1?'st':exit===2?'nd':exit===3?'rd':'th'} exit`:'Enter the roundabout';symbol='↻';
+ }else if(type==='turn'||type==='end of road'||type==='fork'||type==='merge'||type==='on ramp'||type==='off ramp'||type==='ramp'){
+  label=turnNames[mod]|| (mod?`Continue ${mod}`:'Follow the road');
+  symbol=mod.includes('left')?'↰':mod.includes('right')?'↱':mod==='uturn'?'↶':'↑';
+ }else if(type==='depart'){label='Continue';symbol='↑'}
+ else if(type==='new name'||type==='continue'){label='Continue';symbol='↑'}
+ const distance=Number.isFinite(approachMeters)?approachMeters:null;
+ let distanceLabel=distance===null?'Follow route':distance<1000?`In ${Math.max(0,Math.round(distance/10)*10)} m`:`In ${(distance/1000).toFixed(1)} km`;
+ if(type==='arrive'){distanceLabel='At checkpoint';}
+ return {label,symbol,distanceLabel};
+}
 function updateNavigation(here,force){
  const target=targetForActive();
- if(!target){$('navTitle').textContent=activeRun?'Route completed':'Next checkpoint: —';$('navDistance').textContent=activeRun?'All timed sections completed':'Start a route for navigation';$('navInstruction').textContent='';clearNavLine();return;}
- if(!here||!Number.isFinite(Number(here.lat))||!Number.isFinite(Number(here.lon))){$('navTitle').textContent=`Next: ${nextLabel(target)}`;$('navDistance').textContent='Waiting for a starting position…';return;}
+ if(!target){$('navTitle').textContent=activeRun?'Route completed':'Next checkpoint: —';$('navDistance').textContent=activeRun?'Route completed':'Start a route for navigation';$('navInstruction').textContent='';$('navManeuverIcon').textContent='✓';$('navRoadDistance').textContent='';clearNavLine();return;}
+ if(!here||!Number.isFinite(Number(here.lat))||!Number.isFinite(Number(here.lon))){$('navTitle').textContent=`Next: ${nextLabel(target)}`;$('navManeuverIcon').textContent='↑';$('navDistance').textContent='Waiting for GPS…';$('navInstruction').textContent='Continue along the route';$('navRoadDistance').textContent='';return;}
  $('navTitle').textContent=`Next: ${nextLabel(target)}`;
  const now=Date.now();
  const targetKey=`${activeRun.nextCp}:${target.lat.toFixed(6)}:${target.lon.toFixed(6)}`;
  const moved=navLastOrigin?distanceM(here,navLastOrigin):Infinity;
  const targetChanged=targetKey!==navTargetKey;
  // The visible distance is always the OSRM driving distance, never straight-line GPS distance.
- if(targetChanged||!$('navDistance').textContent.includes('road'))$('navDistance').textContent='Calculating road distance…';
+ if(targetChanged||!$('navRoadDistance').textContent)$('navDistance').textContent='Calculating…';
  // Re-route after meaningful movement, at least every 15 seconds while moving.
  // A 5-second minimum prevents excessive requests from noisy GPS updates.
  if(!force&&!targetChanged&&moved<35&&now-lastNavFetch<15000)return;
@@ -702,22 +736,27 @@ function updateNavigation(here,force){
  if(navRequestKey===requestKey&&!force)return;
  navRequestKey=requestKey;navTargetKey=targetKey;navLastOrigin={lat:here.lat,lon:here.lon};lastNavFetch=now;
  const requestId=++navRequestId;
- $('navInstruction').textContent='Calculating road route…';
+ $('navInstruction').textContent='Finding next manoeuvre…';
  const coords=`${here.lon},${here.lat};${target.lon},${target.lat}`;
  fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true`)
   .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
   .then(d=>{
    if(requestId!==navRequestId||!activeRun||activeRun.nextCp!==Number(requestKey.split(':')[0])||!d.routes?.[0])return;
-   const route=d.routes[0],steps=route.legs?.[0]?.steps||[],step=steps.find(x=>x.maneuver?.type!=='depart')||steps[0];
-   let instruction='Follow the highlighted road route';
-   if(step){const type=step.maneuver?.type||'continue',mod=step.maneuver?.modifier||'',street=step.name||'';instruction=(type==='arrive'?'Arrive':type==='turn'?'Turn '+mod:type==='roundabout'?'Enter roundabout':'Continue '+(mod?mod+' ':''))+(street?' onto '+street:'');if(type==='arrive')instruction='You are at the checkpoint';}
+   const route=d.routes[0],steps=route.legs?.[0]?.steps||[];
+   const depart=steps.find(x=>x.maneuver?.type==='depart')||steps[0];
+   const nextStep=steps.find(x=>x.maneuver?.type!=='depart')||depart;
+   // OSRM's depart step distance is the approach distance to the first manoeuvre.
+   const approach=nextStep===depart?(Number(route.distance)||0):(Number(depart?.distance)||0);
+   const maneuver=maneuverPresentation(nextStep,approach);
    const roadMeters=Number(route.distance)||0;
    const roadDistance=roadMeters>=1000?(roadMeters/1000).toFixed(1)+' km':Math.round(roadMeters)+' m';
-   $('navDistance').textContent=roadDistance+' by road';
-   $('navInstruction').textContent=instruction;
+   $('navDistance').textContent=maneuver.distanceLabel;
+   $('navInstruction').textContent=maneuver.label+(nextStep?.name&&maneuver.label!=='You are at the checkpoint'?' · '+nextStep.name:'');
+   $('navManeuverIcon').textContent=maneuver.symbol;
+   $('navRoadDistance').textContent=roadDistance+' to checkpoint by road';
    navRouteLine=true;setMapRouteLayer('navigation',route.geometry,{color:'#2563eb',width:7,opacity:0.96});
   })
-  .catch(err=>{console.warn('Navigation route request failed:',err);if(requestId===navRequestId){if($('navDistance').textContent==='Calculating road distance…')$('navDistance').textContent='Road distance temporarily unavailable';if($('navInstruction').textContent==='Calculating road route…')$('navInstruction').textContent='Road directions temporarily unavailable.';}});
+  .catch(err=>{console.warn('Navigation route request failed:',err);if(requestId===navRequestId){if($('navDistance').textContent==='Calculating…')$('navDistance').textContent='Directions unavailable';if($('navInstruction').textContent==='Finding next manoeuvre…')$('navInstruction').textContent='Follow the highlighted route';}});
 }
 
 function lockRouteEditor(locked){['routeName','saveRoute','savedRoutes','loadRoute','deleteRoute','address','pointType','addPoint','routeMap','clearPoints','groupSelected','ungroupSelected'].forEach(id=>$(id).disabled=locked);document.querySelectorAll('#stops button').forEach(b=>b.disabled=locked);$('editLockNote').textContent=locked?'Route editing is locked until you finish this run.':'Add addresses in route order. Public geocoding/routing services have usage limits; please avoid bulk searches.'}
@@ -751,7 +790,7 @@ function releaseScreenWakeLock(){try{wakeLock?.release()}catch(e){}wakeLock=null
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&activeRun&&!activeRun.pausedAt)requestScreenWakeLock()});
 function routeFingerprintMatch(a,b){if(!a||!b||a.length!==b.length)return false;return a.every((p,i)=>{let q=b[i];return p.type===q.type&&Math.abs(Number(p.lat)-Number(q.lat))<0.00015&&Math.abs(Number(p.lon)-Number(q.lon))<0.00015&&String(p.group||'')===String(q.group||'')})}
 function matchingSavedRoute(){let loaded=points;for(const [name,route] of Object.entries(routes)){if(routeFingerprintMatch(loaded,normalizeRoute(route)))return name}return null}
-$('startRun').onclick=async()=>{if(activeRun)return;let seq=checkpoints();if(seq.length<2)return alert('A route needs at least two major checkpoints/areas.');let typedName=$('routeName').value.trim(),matched=matchingSavedRoute(),routeName=matched||typedName||'Unnamed route';if(matched){routeName=matched;$('routeName').value=matched;} $('startRun').disabled=true;$('status').textContent='Preparing route distance…';await prepareRouteDistance();let first=seq[0];if(routeLine){removeMapRouteLayer('planned');routeLine=null;}gpsInitialized=false;gpsLastAcceptedAt=0;gpsLastAcceptedKm=null;gpsLastAcceptedPosition=null;navRequestKey=null;navLastOrigin=null;navTargetKey=null;navRequestId++;lastNavFetch=0;filteredGpsHeading=null;lastZoomBand=null;pendingZoomBand=null;pendingZoomSince=0;lastZoomChangeAt=0;activeRun={routeName,started:Date.now(),lastSectionTime:Date.now(),pausedTotal:0,pausedAt:null,nextCp:1,legs:[],areaTimes:[],areaStartedAt:null,liveRouteKm:0,sequence:seq,startLabel:nextLabel(first)};lockRouteEditor(true);updateLandscapeRunMode();$('pauseRun').disabled=false;$('pauseRun').textContent='Pause';$('checkpoint').disabled=false;$('finishRun').disabled=false;$('status').textContent=`Route started at ${nextLabel(first)} · GPS detection active`;$('checkpoint').textContent=`Complete: ${nextLabel(seq[1])}`;clockInterval=setInterval(()=>{$('timer').textContent=fmt(elapsedRun());renderComparison();updateProgress();updateRunEta()},1000);updateProgress();renderComparison();updateRunMarkers();updateRunEta();$('navTitle').textContent=`Next: ${nextLabel(seq[1])}`;$('navDistance').textContent='Waiting for GPS location…';$('navInstruction').textContent='Directions will be calculated from your current location.';requestScreenWakeLock();startGps()};
+$('startRun').onclick=async()=>{if(activeRun)return;let seq=checkpoints();if(seq.length<2)return alert('A route needs at least two major checkpoints/areas.');let typedName=$('routeName').value.trim(),matched=matchingSavedRoute(),routeName=matched||typedName||'Unnamed route';if(matched){routeName=matched;$('routeName').value=matched;} $('startRun').disabled=true;$('status').textContent='Preparing route distance…';await prepareRouteDistance();let first=seq[0];if(routeLine){removeMapRouteLayer('planned');routeLine=null;}gpsInitialized=false;gpsLastAcceptedAt=0;gpsLastAcceptedKm=null;gpsLastAcceptedPosition=null;navRequestKey=null;navLastOrigin=null;navTargetKey=null;navRequestId++;lastNavFetch=0;filteredGpsHeading=null;lastZoomBand=null;pendingZoomBand=null;pendingZoomSince=0;lastZoomChangeAt=0;activeRun={routeName,started:Date.now(),lastSectionTime:Date.now(),pausedTotal:0,pausedAt:null,nextCp:1,legs:[],areaTimes:[],areaStartedAt:null,liveRouteKm:0,sequence:seq,startLabel:nextLabel(first)};lockRouteEditor(true);updateLandscapeRunMode();$('pauseRun').disabled=false;$('pauseRun').textContent='Pause';$('checkpoint').disabled=false;$('finishRun').disabled=false;$('status').textContent=`Route started at ${nextLabel(first)} · GPS detection active`;$('checkpoint').textContent=`Complete: ${nextLabel(seq[1])}`;clockInterval=setInterval(()=>{$('timer').textContent=fmt(elapsedRun());renderComparison();updateProgress();updateRunEta()},1000);updateProgress();renderComparison();updateRunMarkers();updateRunEta();$('navTitle').textContent=`Next: ${nextLabel(seq[1])}`;$('navManeuverIcon').textContent='↑';$('navDistance').textContent='Waiting for GPS…';$('navInstruction').textContent='Directions will appear here.';$('navRoadDistance').textContent='';requestScreenWakeLock();startGps()};
 $('pauseRun').onclick=()=>{
  if(!activeRun)return;
  if(!activeRun.pausedAt){
@@ -767,7 +806,7 @@ $('pauseRun').onclick=()=>{
  renderComparison();
 };
 $('checkpoint').onclick=()=>{if(!activeRun||activeRun.pausedAt)return;let item=activeRun.sequence[activeRun.nextCp];if(item?.type==='areaPoint'&&item.areaFirst&&!activeRun.areaStartedAt){if(!confirm(`Mark first checkpoint in ${item.areaName} as reached without GPS detecting entry?`))return;activeRun.areaStartedAt=Date.now()}completeNextSection(Date.now(),'manual')};
-function finishRun(autoCompleted=false){if(!activeRun)return;let now=Date.now();let cp=activeRun.sequence||checkpoints();const completedCount=activeRun.legs.length,partial=!autoCompleted&&activeRun.nextCp<cp.length;if(partial&&!confirm(`Finish this partial route?\n\nCompleted sections: ${completedCount} of ${cp.length-1}\nLast completed checkpoint: ${nextLabel(cp[activeRun.nextCp-1]||cp[0])}\n\nUncompleted checkpoints will be skipped. Completed section times will still count toward their averages.`))return;const saveThisRun=confirm('Save this route to history?\n\nOK = Save\nCancel = Finish without saving');let run={id:Date.now(),routeName:activeRun.routeName,started:activeRun.started,ended:now,total:elapsedRun(now),legs:activeRun.legs,areaTimes:activeRun.areaTimes||[],partial,completedSections:completedCount,totalSections:Math.max(0,cp.length-1),finishedAtCheckpoint:nextLabel(cp[activeRun.nextCp-1]||cp[0])};if(saveThisRun)runs.unshift(run);activeRun=null;document.body.classList.remove('landscape-running');clearInterval(clockInterval);releaseScreenWakeLock();lockRouteEditor(false);resetRunMap();if(gpsWatch!==null){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null}gpsInitialized=false;gpsLastAcceptedAt=0;gpsLastAcceptedKm=null;gpsLastAcceptedPosition=null;filteredGpsHeading=null;lastZoomBand=null;pendingZoomBand=null;pendingZoomSince=0;lastZoomChangeAt=0;$('timer').textContent='00:00:00';$('status').textContent=saveThisRun?'Route saved':'Route finished (not saved)';$('startRun').disabled=false;$('pauseRun').disabled=true;$('pauseRun').textContent='Pause';$('checkpoint').disabled=true;$('finishRun').disabled=true;$('checkpoint').textContent='Arrived at next big point';$('progressText').textContent='No active route';$('progressPercent').textContent='0%';$('progressBar').style.width='0%';$('navTitle').textContent='Next checkpoint: —';$('navDistance').textContent='Start a route for navigation';$('navInstruction').textContent='Road navigation will appear here while running.';updateRunEta();saveData();renderStats();renderHistory();renderComparison()}
+function finishRun(autoCompleted=false){if(!activeRun)return;let now=Date.now();let cp=activeRun.sequence||checkpoints();const completedCount=activeRun.legs.length,partial=!autoCompleted&&activeRun.nextCp<cp.length;if(partial&&!confirm(`Finish this partial route?\n\nCompleted sections: ${completedCount} of ${cp.length-1}\nLast completed checkpoint: ${nextLabel(cp[activeRun.nextCp-1]||cp[0])}\n\nUncompleted checkpoints will be skipped. Completed section times will still count toward their averages.`))return;const saveThisRun=confirm('Save this route to history?\n\nOK = Save\nCancel = Finish without saving');let run={id:Date.now(),routeName:activeRun.routeName,started:activeRun.started,ended:now,total:elapsedRun(now),legs:activeRun.legs,areaTimes:activeRun.areaTimes||[],partial,completedSections:completedCount,totalSections:Math.max(0,cp.length-1),finishedAtCheckpoint:nextLabel(cp[activeRun.nextCp-1]||cp[0])};if(saveThisRun)runs.unshift(run);activeRun=null;document.body.classList.remove('landscape-running');clearInterval(clockInterval);releaseScreenWakeLock();lockRouteEditor(false);resetRunMap();if(gpsWatch!==null){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null}gpsInitialized=false;gpsLastAcceptedAt=0;gpsLastAcceptedKm=null;gpsLastAcceptedPosition=null;filteredGpsHeading=null;lastZoomBand=null;pendingZoomBand=null;pendingZoomSince=0;lastZoomChangeAt=0;$('timer').textContent='00:00:00';$('status').textContent=saveThisRun?'Route saved':'Route finished (not saved)';$('startRun').disabled=false;$('pauseRun').disabled=true;$('pauseRun').textContent='Pause';$('checkpoint').disabled=true;$('finishRun').disabled=true;$('checkpoint').textContent='Arrived at next big point';$('progressText').textContent='No active route';$('progressPercent').textContent='0%';$('progressBar').style.width='0%';$('navTitle').textContent='Next checkpoint: —';$('navDistance').textContent='Start a route for navigation';$('navInstruction').textContent='Road navigation will appear here while running.';$('navManeuverIcon').textContent='↑';$('navRoadDistance').textContent='';updateRunEta();saveData();renderStats();renderHistory();renderComparison()}
 $('finishRun').onclick=()=>finishRun(false);
 function renderStats(){let d=translations[localStorage.getItem('rct_language')||'en']||translations.en;let legMap={};runs.forEach(r=>r.legs.forEach(l=>{let key=l.from+' → '+l.to;(legMap[key]??=[]).push(l.duration)}));let fullRuns=runs.filter(r=>!r.partial);let avgTotal=fullRuns.length?fullRuns.reduce((a,r)=>a+r.total,0)/fullRuns.length:0;let legCount=Object.keys(legMap).length;$('stats').innerHTML=`<div class="stat"><span class="note">${d.savedRuns}</span><strong>${runs.length}</strong></div><div class="stat"><span class="note">${d.avgAll} (${fullRuns.length} full)</span><strong>${fullRuns.length?fmt(avgTotal):'—'}</strong></div><div class="stat"><span class="note">${d.checkpointLegs}</span><strong>${legCount}</strong></div><div class="stat"><span class="note">${d.legAverages}</span><strong>${legCount?Object.values(legMap).reduce((a,v)=>a+v.length,0)+' samples':'—'}</strong></div>`}
 function deleteRun(id){let run=runs.find(r=>String(r.id)===String(id));if(!run)return;if(!confirm(`Delete this run from ${new Date(run.started).toLocaleString()}? This cannot be undone.`))return;runs=runs.filter(r=>String(r.id)!==String(id));if(String(historyBaselineId)===String(id))historyBaselineId=null;if(String(historyCompareId)===String(id))historyCompareId=null;saveData();renderStats();renderHistory()}
@@ -787,6 +826,69 @@ $('importBackup').onclick=()=>$('importFile').click();
 $('importFile').onchange=async e=>{if(activeRun){alert('Import is locked during an active run.');e.target.value='';return}let f=e.target.files[0];if(!f)return;try{let d=JSON.parse(await f.text());if(confirm('Replace current saved data with imported backup?')){points=d.points||[];runs=d.runs||[];routes=d.routes||{};refreshPoints();refreshRouteSelect();renderHistory();saveData()}}catch{alert('Invalid backup file')}e.target.value=''};
 $('clearHistory').onclick=()=>{if(confirm('Delete all run history?')){runs=[];saveData();renderStats();renderHistory()}};
 function download(name,content,type){let blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+
+// Floating landscape panels: drag from any non-control area, resize, and lock independently.
+function setupFloatingLandscapePanels(){
+ const mapHost=$('map')?.parentElement;
+ const panels=[{id:'runPanel',defaultX:8,defaultY:8,defaultW:36},{id:'navCard',defaultX:null,defaultY:null,defaultW:38}];
+ const storageKey='rct_landscape_panel_layout_v1';
+ let saved={};try{saved=JSON.parse(localStorage.getItem(storageKey)||'{}')||{}}catch{}
+ const save=()=>localStorage.setItem(storageKey,JSON.stringify(saved));
+ const isLandscape=()=>document.body.classList.contains('landscape-running');
+ const clearPresentationLayout=panel=>{
+  panel.style.left='';
+  panel.style.top='';
+  panel.style.right='';
+  panel.style.bottom='';
+  panel.style.width='';
+  panel.style.height='';
+ };
+ const panelRefreshers=[];
+ panels.forEach(cfg=>{
+  const panel=$(cfg.id);if(!panel||panel.dataset.floatingReady)return;panel.dataset.floatingReady='1';panel.classList.add('panel-floating');
+  const tools=document.createElement('div');tools.className='panel-custom-tools';
+  const lock=document.createElement('button');lock.type='button';lock.className='panel-lock';lock.setAttribute('aria-label','Unlock panel position');
+  tools.append(lock);panel.insertBefore(tools,panel.firstChild);
+  const resize=document.createElement('div');resize.className='panel-resize-handle';resize.textContent='⤢';resize.setAttribute('aria-label','Resize panel');panel.appendChild(resize);
+  const state=saved[cfg.id]||{};state.locked=state.locked!==false;
+  function updateLock(){panel.classList.toggle('is-locked',state.locked);panel.classList.toggle('is-unlocked',!state.locked);lock.textContent=state.locked?'🔒':'🔓';lock.title=state.locked?'Unlock panel':'Lock panel';lock.setAttribute('aria-label',lock.title)}
+  lock.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();state.locked=!state.locked;saved[cfg.id]=state;updateLock();save()});
+  function applySaved(){
+   if(!isLandscape()){clearPresentationLayout(panel);return}
+   if(!state.position){clearPresentationLayout(panel);return}
+   const pos=state.position;
+   panel.style.left=pos.x+'%';panel.style.top=pos.y+'%';panel.style.right='auto';panel.style.bottom='auto';
+   panel.style.width=pos.w+'%';panel.style.height=pos.h?pos.h+'%':'';
+  }
+  applySaved();updateLock();panelRefreshers.push(applySaved);
+  function beginInteraction(e){
+   if(state.locked||!isLandscape())return;
+   if(e.target.closest('button,a,input,select,textarea,[contenteditable="true"],.panel-resize-handle'))return;
+   e.preventDefault();e.stopPropagation();
+   const host=mapHost||panel.parentElement,hr=host.getBoundingClientRect(),r=panel.getBoundingClientRect();
+   const start={x:e.clientX,y:e.clientY,left:r.left-hr.left,top:r.top-hr.top,width:r.width,height:r.height};
+   const move=ev=>{if(ev.pointerId!==e.pointerId)return;ev.preventDefault();let dx=ev.clientX-start.x,dy=ev.clientY-start.y,left=Math.max(0,Math.min(hr.width-r.width,start.left+dx)),top=Math.max(0,Math.min(hr.height-r.height,start.top+dy));
+    panel.style.left=(left/hr.width*100)+'%';panel.style.top=(top/hr.height*100)+'%';panel.style.right='auto';panel.style.bottom='auto';
+   };
+   const finish=ev=>{if(ev.pointerId!==e.pointerId)return;document.removeEventListener('pointermove',move,true);document.removeEventListener('pointerup',finish,true);document.removeEventListener('pointercancel',finish,true);const r2=panel.getBoundingClientRect();saved[cfg.id]={...state,position:{x:Math.max(0,Math.min(100,(r2.left-hr.left)/hr.width*100)),y:Math.max(0,Math.min(100,(r2.top-hr.top)/hr.height*100)),w:Math.max(20,Math.min(85,r2.width/hr.width*100)),h:Math.max(15,Math.min(85,r2.height/hr.height*100))}};Object.assign(state,saved[cfg.id]);save()};
+   document.addEventListener('pointermove',move,true);document.addEventListener('pointerup',finish,true);document.addEventListener('pointercancel',finish,true);
+  }
+  panel.addEventListener('pointerdown',beginInteraction);
+  resize.addEventListener('pointerdown',e=>{
+   if(state.locked||!isLandscape())return;
+   e.preventDefault();e.stopPropagation();const host=mapHost||panel.parentElement,hr=host.getBoundingClientRect(),r=panel.getBoundingClientRect(),start={x:e.clientX,y:e.clientY,w:r.width,h:r.height,left:r.left-hr.left,top:r.top-hr.top};
+   const move=ev=>{if(ev.pointerId!==e.pointerId)return;ev.preventDefault();let w=Math.max(190,Math.min(hr.width*.85,start.w+ev.clientX-start.x)),h=Math.max(90,Math.min(hr.height*.85,start.h+ev.clientY-start.y)),left=Math.max(0,Math.min(hr.width-w,start.left)),top=Math.max(0,Math.min(hr.height-h,start.top));panel.style.left=(left/hr.width*100)+'%';panel.style.top=(top/hr.height*100)+'%';panel.style.right='auto';panel.style.bottom='auto';panel.style.width=(w/hr.width*100)+'%';panel.style.height=(h/hr.height*100)+'%'};
+   const finish=ev=>{if(ev.pointerId!==e.pointerId)return;document.removeEventListener('pointermove',move,true);document.removeEventListener('pointerup',finish,true);document.removeEventListener('pointercancel',finish,true);const r2=panel.getBoundingClientRect();saved[cfg.id]={...state,position:{x:Math.max(0,Math.min(100,(r2.left-hr.left)/hr.width*100)),y:Math.max(0,Math.min(100,(r2.top-hr.top)/hr.height*100)),w:Math.max(20,Math.min(85,r2.width/hr.width*100)),h:Math.max(15,Math.min(85,r2.height/hr.height*100))}};Object.assign(state,saved[cfg.id]);save()};
+   document.addEventListener('pointermove',move,true);document.addEventListener('pointerup',finish,true);document.addEventListener('pointercancel',finish,true);
+  });
+  saved[cfg.id]=state;
+ });
+ save();
+ window.addEventListener('rct-layout-mode-change',()=>panelRefreshers.forEach(refresh=>refresh()));
+ window.addEventListener('resize',()=>panelRefreshers.forEach(refresh=>refresh()));
+}
+setupFloatingLandscapePanels();
+
 if(new URLSearchParams(location.search).has('lang')&&translations[new URLSearchParams(location.search).get('lang')])localStorage.setItem('rct_language',new URLSearchParams(location.search).get('lang'));loadData();refreshPoints();refreshRouteSelect();renderHistory();renderStats();renderComparison();applyLanguage();
 </script>
 </body>
