@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.20.0/dist/maplibre-gl.css">
 <style>
 :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#18202b;background:#f3f5f8}
-*{box-sizing:border-box}body{margin:0}header{padding:10px 14px;background:#162336;color:#fff;position:sticky;top:0;z-index:1000;display:flex;align-items:center;justify-content:space-between;gap:12px}header h1{margin:0}.header-tools{display:flex;align-items:center;gap:8px;opacity:1;visibility:visible;transform:translateY(0);transition:opacity .18s ease,transform .18s ease,visibility .18s ease}header.controls-hidden .header-tools{opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-8px)}header #languageSelect{flex:0 0 auto;padding:6px 8px;font-size:.85rem;border-radius:8px;max-width:155px;color:#18202b;background:#fff}header #languageSelect option{color:#18202b;background:#fff}
+*{box-sizing:border-box}body{margin:0}header{padding:10px 14px;background:#162336;color:#fff;position:sticky;top:0;z-index:1000;display:flex;align-items:center;justify-content:space-between;gap:12px;max-height:80px;overflow:hidden;opacity:1;transform:translateY(0);transition:max-height .22s ease,padding .22s ease,opacity .18s ease,transform .22s ease}header h1{margin:0}.header-tools{display:flex;align-items:center;gap:8px;opacity:1;visibility:visible;transform:translateY(0);transition:opacity .18s ease,transform .18s ease,visibility .18s ease}header.controls-hidden{max-height:0;padding-top:0;padding-bottom:0;gap:0;opacity:0;transform:translateY(-100%);pointer-events:none}header.controls-hidden .header-tools{opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-8px)}header #languageSelect{flex:0 0 auto;padding:6px 8px;font-size:.85rem;border-radius:8px;max-width:155px;color:#18202b;background:#fff}header #languageSelect option{color:#18202b;background:#fff}
 h1{font-size:1.1rem;margin:0 0 4px}header p{margin:0;color:#cbd5e1;font-size:.85rem}
 main{max-width:900px;margin:auto;padding:12px;display:grid;gap:12px}
 .panel{background:white;border-radius:14px;padding:14px;box-shadow:0 2px 10px #17203312}
@@ -31,7 +31,21 @@ input{min-width:0;flex:1}button{cursor:pointer;font-weight:600}button.primary{ba
 .badge{font-size:.72rem;border-radius:99px;padding:3px 7px;background:#dbeafe;color:#1d4ed8;white-space:nowrap}
 .badge.smallstop{background:#e5e7eb;color:#374151}
 #timer{font-size:2rem;font-weight:800;font-variant-numeric:tabular-nums}
-.run-timer-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.run-timer-main{min-width:0}.run-eta{display:grid;grid-template-columns:1fr;gap:5px;min-width:145px;padding:7px 9px;border-radius:10px;background:#eaf1fb;font-size:.78rem;text-align:right}.run-eta-item{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.run-eta-label{color:#64748b}.run-eta-value{font-size:.9rem;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}.map-title-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.map-title-row h2{margin:0}.map-title-row button{flex:0 0 auto}
+.run-timer-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.run-timer-main{min-width:0}.run-eta{display:grid;grid-template-columns:1fr;gap:5px;min-width:145px;padding:7px 9px;border-radius:10px;background:#eaf1fb;font-size:.78rem;text-align:right}.run-eta-item{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.run-eta-label{color:#64748b}.run-eta-value{font-size:.9rem;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}.map-title-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.map-title-row h2{margin:0}.map-title-row>.row{gap:6px}/* Compact, theme-aware MapLibre controls */
+.maplibregl-ctrl-top-right{top:8px;right:8px}
+.maplibregl-ctrl-group{border-radius:9px!important;overflow:hidden;box-shadow:0 2px 8px #0004!important}
+.maplibregl-ctrl-group button{width:34px!important;height:34px!important;background-color:#fff!important;border-color:#cbd5e1!important}
+.maplibregl-ctrl-group button:hover{background-color:#eaf1fb!important}
+.maplibregl-ctrl-group button:focus-visible{outline:2px solid #2563eb;outline-offset:-2px}
+body[data-theme="dark"] .maplibregl-ctrl-group{background:#1f2937!important;border:1px solid #64748b!important}
+body[data-theme="dark"] .maplibregl-ctrl-group button{background-color:#1f2937!important;border-color:#475569!important;color:#f9fafb!important}
+body[data-theme="dark"] .maplibregl-ctrl-group button:hover{background-color:#374151!important}
+body[data-theme="dark"] .maplibregl-ctrl-group .maplibregl-ctrl-icon{filter:invert(1) brightness(1.7)}
+.maplibregl-ctrl-3d button{font:700 12px system-ui,sans-serif!important;letter-spacing:.02em;color:#1f2937!important}
+body[data-theme="dark"] .maplibregl-ctrl-3d button{color:#f9fafb!important}
+.maplibregl-ctrl-3d button[aria-pressed="true"]{background:#dbeafe!important;color:#1d4ed8!important}
+body[data-theme="dark"] .maplibregl-ctrl-3d button[aria-pressed="true"]{background:#1e3a5f!important;color:#bfdbfe!important}
+
 @media(max-width:600px){.run-timer-top{display:grid;grid-template-columns:1fr;gap:8px}.run-eta{min-width:0;width:100%;grid-template-columns:repeat(3,minmax(0,1fr));text-align:left}.run-eta-item{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}.run-eta-value{white-space:normal;overflow-wrap:anywhere}.run-timer-main h2{margin-bottom:3px}#timer{font-size:2.15rem;line-height:1.15}}
 @media(max-width:420px){.run-eta{padding:7px}.run-eta-label{font-size:.68rem}.run-eta-value{font-size:.78rem}}
 #status{font-size:.9rem;color:#475569;margin:4px 0 10px}
@@ -94,8 +108,6 @@ body[data-theme="dark"] .faster{color:#4ade80}body[data-theme="dark"] .slower{co
  body.landscape-running .map-panel{position:fixed;inset:0;z-index:3000;border-radius:0;padding:0;background:transparent;box-shadow:none}
  body.landscape-running .map-title-row{position:absolute;z-index:5;top:7px;left:8px;right:8px;margin:0;pointer-events:none}
  body.landscape-running .map-title-row h2{display:none}
- body.landscape-running .map-title-row .row{margin-left:auto;pointer-events:auto}
- body.landscape-running .map-title-row button{padding:6px 9px;font-size:.78rem;background:#172336dd;color:#fff;border-color:#ffffff55;backdrop-filter:blur(8px)}
  body.landscape-running #map{height:100dvh;min-height:0;max-height:none;border-radius:0}
  body.landscape-running #navCard{position:absolute;z-index:6;left:10px;bottom:10px;width:min(56vw,480px);margin:0;padding:9px 12px;background:#172b45eF;border-color:#ffffff55;color:#fff;box-shadow:0 2px 12px #0005;backdrop-filter:blur(9px)}
  body.landscape-running #navTitle{font-size:.88rem}body.landscape-running #navDistance{font-size:1.2rem;margin:1px 0}body.landscape-running #navInstruction{font-size:.76rem;color:#e2e8f0;min-height:0}
@@ -119,7 +131,7 @@ body[data-theme="dark"] .faster{color:#4ade80}body[data-theme="dark"] .slower{co
 <div class="row" style="margin-top:8px"><input id="address" placeholder="Enter an address or place"><select id="pointType" aria-label="Point type"><option value="checkpoint">Big point (timed)</option><option value="small">Small dot</option></select><button id="addPoint" class="primary">Add</button></div>
 <p class="note" id="editLockNote">Add addresses in route order. Public geocoding/routing services have usage limits; please avoid bulk searches.</p>
 </section>
-<section class="panel map-panel"><div class="map-title-row"><h2 data-i18n="mapNav">Map & navigation</h2><div class="row"><button id="map3dToggle" class="small" type="button">🏙️ 3D: Off</button><button id="mapOrientationToggle" class="small" type="button">🧭 North-up</button></div></div><div id="map"></div><div id="navCard"><div id="navTitle">Next checkpoint: —</div><div id="navDistance">Start a route for navigation</div><div id="navInstruction">Road navigation will appear here while running.</div></div><div id="runPanel" class="run-controls-panel"><div class="run-timer-top"><div class="run-timer-main"><h2 data-i18n="timing">Route timer</h2><div id="timer">00:00:00</div></div><div id="runEta" class="run-eta" aria-live="polite"><div class="run-eta-item"><span id="etaNextLabel" class="run-eta-label">Next address</span><strong id="etaNext" class="run-eta-value">—</strong></div><div class="run-eta-item"><span id="etaPaceLabel" class="run-eta-label">Pace vs average</span><strong id="etaPace" class="run-eta-value">—</strong></div><div class="run-eta-item"><span id="etaFinishLabel" class="run-eta-label">Finish route</span><strong id="etaFinish" class="run-eta-value">—</strong></div></div></div><div id="status">No active run</div><div class="row" style="justify-content:space-between"><span id="progressText" class="note">No active route</span><strong id="progressPercent">0%</strong></div><div class="progress-wrap"><div id="progressBar" class="progress-bar"></div></div><div id="activeRunControls"><button id="startRun" class="primary">Start route</button><button id="pauseRun" disabled>Pause</button><button id="checkpoint" disabled>Arrived at next big point</button><button id="finishRun" disabled class="warn">Finish run</button></div><div id="runComparison" class="comparebox">Start a run to compare it with previous runs of this route.</div><p id="timingHint" class="note">GPS can automatically detect arrival at normal checkpoints and entry into/exit from grouped areas. Keep location permission enabled and the page open. The button remains available as a manual fallback.</p></div><div class="row" style="margin-top:8px"><button id="routeMap">Draw route</button><button id="clearPoints" class="warn">Clear points</button></div><p class="note">Route line is calculated through all points in the order you listed. Map tiles and routing require internet.</p></section>
+<section class="panel map-panel"><div class="map-title-row"><h2 data-i18n="mapNav">Map & navigation</h2></div><div id="map"></div><div id="navCard"><div id="navTitle">Next checkpoint: —</div><div id="navDistance">Start a route for navigation</div><div id="navInstruction">Road navigation will appear here while running.</div></div><div id="runPanel" class="run-controls-panel"><div class="run-timer-top"><div class="run-timer-main"><h2 data-i18n="timing">Route timer</h2><div id="timer">00:00:00</div></div><div id="runEta" class="run-eta" aria-live="polite"><div class="run-eta-item"><span id="etaNextLabel" class="run-eta-label">Next address</span><strong id="etaNext" class="run-eta-value">—</strong></div><div class="run-eta-item"><span id="etaPaceLabel" class="run-eta-label">Pace vs average</span><strong id="etaPace" class="run-eta-value">—</strong></div><div class="run-eta-item"><span id="etaFinishLabel" class="run-eta-label">Finish route</span><strong id="etaFinish" class="run-eta-value">—</strong></div></div></div><div id="status">No active run</div><div class="row" style="justify-content:space-between"><span id="progressText" class="note">No active route</span><strong id="progressPercent">0%</strong></div><div class="progress-wrap"><div id="progressBar" class="progress-bar"></div></div><div id="activeRunControls"><button id="startRun" class="primary">Start route</button><button id="pauseRun" disabled>Pause</button><button id="checkpoint" disabled>Arrived at next big point</button><button id="finishRun" disabled class="warn">Finish run</button></div><div id="runComparison" class="comparebox">Start a run to compare it with previous runs of this route.</div><p id="timingHint" class="note">GPS can automatically detect arrival at normal checkpoints and entry into/exit from grouped areas. Keep location permission enabled and the page open. The button remains available as a manual fallback.</p></div><div class="row" style="margin-top:8px"><button id="routeMap">Draw route</button><button id="clearPoints" class="warn">Clear points</button></div><p class="note">Route line is calculated through all points in the order you listed. Map tiles and routing require internet.</p></section>
 <section class="panel route-panel"><h2 data-i18n="stops">Stops in order</h2><div class="row"><button id="groupSelected" class="primary">Group selected small dots</button><button id="ungroupSelected">Remove from group</button></div><div id="stops"></div><p class="note">Tap locations to select them (selected locations turn blue). Select at least two small dots to group them into one timed area. Drag the ☰ handle to reorder locations.</p></section>
 
 <section class="panel"><h2 data-i18n="stats">Stats</h2><div class="stats" id="stats"></div><div class="row" style="margin-top:9px"><button id="exportCsv">Export CSV</button><button id="exportBackup">Export backup (JSON)</button><button id="importBackup">Import backup</button><input id="importFile" type="file" accept=".json,application/json" hidden></div></section>
@@ -148,14 +160,15 @@ function applyLanguage(){let lang=currentLanguage(),d=translations[lang]||transl
  refreshPoints();if(activeRun){updateStopStatuses();updateProgress();updateRunMarkers()}renderStats();renderHistory();renderComparison();}
 function applyTheme(theme){document.body.dataset.theme=theme==='dark'?'dark':'light';localStorage.setItem('rct_theme',document.body.dataset.theme);const btn=$('themeToggle');if(btn){btn.textContent=theme==='dark'?'☀️':'🌙';btn.title=theme==='dark'?'Switch to light mode':'Switch to dark mode';btn.setAttribute('aria-label',btn.title)}}
 applyTheme(localStorage.getItem('rct_theme')||'light');
-$('themeToggle').addEventListener('click',()=>applyTheme(document.body.dataset.theme==='dark'?'light':'dark'));
+$('themeToggle').addEventListener('click',()=>{const next=document.body.dataset.theme==='dark'?'light':'dark';applyTheme(next);if(next==='dark')applyCustomDarkMapPalette();else restoreOriginalMapPalette();refreshRouteOverlaysForTheme(next);});
 let lastHeaderScrollY=window.scrollY||0;window.addEventListener('scroll',()=>{const y=window.scrollY||0,header=document.querySelector('header');if(y<24||y<lastHeaderScrollY-4)header.classList.remove('controls-hidden');else if(y>90&&y>lastHeaderScrollY+2)header.classList.add('controls-hidden');lastHeaderScrollY=y},{passive:true});
 function updateLandscapeRunMode(){document.body.classList.toggle('landscape-running',!!activeRun&&window.matchMedia('(orientation:landscape) and (max-height:600px) and (max-width:1000px)').matches);if(activeRun)requestAnimationFrame(applyNavigationMapPadding);}
 window.addEventListener('resize',updateLandscapeRunMode);window.addEventListener('orientationchange',()=>setTimeout(updateLandscapeRunMode,150));
-function updateMapOrientationButton(){const d=translations[currentLanguage()]||translations.en;$('mapOrientationToggle').textContent=mapHeadingUp?(d.mapHeading||'🧭 Heading-up'):(d.mapNorth||'🧭 North-up')}
-function update3dButton(){$('map3dToggle').textContent=map3dEnabled?'🏙️ 3D: On':'🏙️ 3D: Off'}
-$('mapOrientationToggle').addEventListener('click',()=>{mapHeadingUp=!mapHeadingUp;localStorage.setItem('rct_map_heading_up',String(mapHeadingUp));const current=map.getBearing(),target=mapHeadingUp?(Number.isFinite(filteredGpsHeading)?filteredGpsHeading:lastGpsHeading):0;map.easeTo({bearing:current+angleDifference(current,target),duration:500,easing:t=>t,essential:true});updateMapOrientationButton();updateGpsArrowOrientation()});
-$('map3dToggle').addEventListener('click',()=>{map3dEnabled=!map3dEnabled;localStorage.setItem('rct_map_3d',String(map3dEnabled));map.easeTo({pitch:map3dEnabled?55:0,duration:650});update3dButton()});
+let compassControlButton=null,threeDControlButton=null;
+function updateMapOrientationButton(){if(!compassControlButton)return;const label=mapHeadingUp?'Switch to north-up':'Switch to driving-direction-up';compassControlButton.title=label;compassControlButton.setAttribute('aria-label',label);compassControlButton.setAttribute('aria-pressed',String(mapHeadingUp))}
+function update3dButton(){if(!threeDControlButton)return;threeDControlButton.textContent=map3dEnabled?'3D ✓':'3D';threeDControlButton.title=map3dEnabled?'3D view on':'3D view off';threeDControlButton.setAttribute('aria-label',threeDControlButton.title);threeDControlButton.setAttribute('aria-pressed',String(map3dEnabled))}
+function toggleMapOrientation(){mapHeadingUp=!mapHeadingUp;localStorage.setItem('rct_map_heading_up',String(mapHeadingUp));const current=map.getBearing(),target=mapHeadingUp?(Number.isFinite(filteredGpsHeading)?filteredGpsHeading:lastGpsHeading):0;map.easeTo({bearing:current+angleDifference(current,target),duration:500,easing:t=>t,essential:true});updateMapOrientationButton();updateGpsArrowOrientation()}
+function toggleMap3d(){map3dEnabled=!map3dEnabled;localStorage.setItem('rct_map_3d',String(map3dEnabled));map.easeTo({pitch:map3dEnabled?55:0,duration:650});update3dButton()}
 $('languageSelect').addEventListener('change',e=>{const lang=e.target.value;localStorage.setItem('rct_language',lang);const u=new URL(location.href);u.searchParams.set('lang',lang);history.replaceState(null,'',u);applyLanguage()});
 let points=[],runs=[],routes={},activeRun=null,clockInterval=null,routeLine=null,markers=[],gpsWatch=null,selectedPoints=new Set(),userMarker=null,navRouteLine=null,lastNavFetch=0,lastGpsPosition=null,navRequestKey=null,navLastOrigin=null,navTargetKey=null,navRequestId=0,routeCumulativeMeters=[],routeDistanceReady=false,routeGeometry=null,routeGeometryCum=[],lastGpsHeading=0;let wakeLock=null,selectedCompareRoute=localStorage.getItem('rct_compare_route')||null;let historyBaselineId=null,historyCompareId=null,historyDetailId=null,historyMonthByRoute={},historyDayByRoute={},historyOpenByRoute={};let gpsLastAcceptedAt=0,gpsLastAcceptedKm=null,gpsLastAcceptedPosition=null,gpsInitialized=false;
 let mapHeadingUp=localStorage.getItem('rct_map_heading_up')!=='false';
@@ -164,14 +177,105 @@ let filteredGpsHeading=null,lastZoomBand=null,pendingZoomBand=null,pendingZoomSi
 const map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[5.3,52.2],zoom:7,pitch:map3dEnabled?55:0,bearing:0,maxPitch:60,dragRotate:true,touchPitch:true,attributionControl:true,antialias:true});
 window.routeTrackerMap=map; // Temporary console access for zoom testing
 map.addControl(new maplibregl.NavigationControl({showCompass:true,showZoom:true,visualizePitch:true}),'top-right');
+// Reuse the existing compass as the north-up / driving-direction toggle.
+map.on('load',()=>{const compass=map.getContainer().querySelector('.maplibregl-ctrl-compass');if(compass){compassControlButton=compass;compass.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();toggleMapOrientation()},true);updateMapOrientationButton();}});
+// A single compact 3D square sits directly below the built-in zoom/compass stack.
+const threeDControl={onAdd(){const wrap=document.createElement('div');wrap.className='maplibregl-ctrl maplibregl-ctrl-group maplibregl-ctrl-3d';const button=document.createElement('button');button.type='button';button.addEventListener('click',toggleMap3d);wrap.appendChild(button);threeDControlButton=button;update3dButton();this._container=wrap;return wrap;},onRemove(){this._container?.remove();threeDControlButton=null;}};
+map.addControl(threeDControl,'top-right');
 map.on('error',e=>{console.warn('MapLibre map error:',e.error||e);});
-map.on('load',()=>{
- // OpenFreeMap Liberty is based on OpenStreetMap vector data. Add 3D building extrusions if the style does not already include them.
+const originalMapPaintValues=new Map();
+function rememberOriginalPaint(layerId,property){
+ const key=layerId+'::'+property;
+ if(originalMapPaintValues.has(key))return;
+ const layer=map.getStyle()?.layers?.find(item=>item.id===layerId);
+ if(!layer)return;
+ const had=Object.prototype.hasOwnProperty.call(layer.paint||{},property);
+ originalMapPaintValues.set(key,{had,value:had?layer.paint[property]:undefined});
+}
+function restoreOriginalMapPalette(){
+ for(const [key,original] of originalMapPaintValues){
+  const split=key.lastIndexOf('::'),layerId=key.slice(0,split),property=key.slice(split+2);
+  try{map.setPaintProperty(layerId,property,original.had?original.value:null);}catch(err){}
+ }
+ console.info('Route Tracker original map palette restored');
+}
+function applyCustomDarkMapPalette(){
+ // Liberty's layer IDs encode most feature classes (for example
+ // landcover_grass, landcover_wood, water, park, road_pri).
+ // Also inspect source-layer and filter text so this survives style variants.
+ const layers=map.getStyle()?.layers||[];
+ let changed=0;
+ for(const layer of layers){
+  const id=(layer.id||'').toLowerCase();
+  const source=(layer['source-layer']||'').toLowerCase();
+  const filter=JSON.stringify(layer.filter||'').toLowerCase();
+  const key=id+' '+source+' '+filter;
+  const set=(property,value)=>{
+   try{rememberOriginalPaint(layer.id,property);map.setPaintProperty(layer.id,property,value);changed++;}catch(err){}
+  };
+  if(layer.type==='background'){
+   set('background-color','#26313b');
+   continue;
+  }
+  if(layer.type==='fill'){
+   if(/water|river|lake|ocean|canal/.test(key)){
+    set('fill-color','#244b68');
+    set('fill-opacity',0.96);
+   }else if(/park|grass|wood|forest|garden|meadow|vegetation|green|cemetery/.test(key)){
+    set('fill-color',/wood|forest/.test(key)?'#294b39':'#345b43');
+    set('fill-opacity',0.9);
+   }else if(/building/.test(key)){
+    set('fill-color','#465462');
+    set('fill-outline-color','#657586');
+    set('fill-opacity',0.92);
+   }else if(/sand|beach|bare|heath/.test(key)){
+    set('fill-color','#625b49');
+    set('fill-opacity',0.9);
+   }else if(/residential|commercial|industrial|landuse|landcover|earth|land/.test(key)){
+    set('fill-color','#303b43');
+    set('fill-opacity',0.92);
+   }else if(/aeroway/.test(key)){
+    set('fill-color','#4a5056');
+   }
+  }else if(layer.type==='line'){
+   if(/waterway|river|canal|stream/.test(key)){
+    set('line-color','#4386aa');
+   }else if(/transportation|road|highway|street|motorway|trunk|primary|secondary|tertiary|service|path|track/.test(key)){
+    let color='#aebbc6';
+    if(/motorway|trunk/.test(key))color='#e0b66e';
+    else if(/primary|secondary/.test(key))color='#d0bd8b';
+    else if(/tertiary/.test(key))color='#c1c5bb';
+    if(/casing|case|outline/.test(id))color='#202b34';
+    set('line-color',color);
+   }else if(/boundary|admin/.test(key)){
+    set('line-color','#65727e');
+   }else if(/park/.test(key)){
+    set('line-color','#527b5a');
+   }
+  }else if(layer.type==='symbol'){
+   if(layer.paint&&('text-color'in layer.paint)){
+    set('text-color',/water/.test(key)?'#9bd3ef':'#e2e8ee');
+   }
+   if(layer.paint&&('text-halo-color'in layer.paint))set('text-halo-color','#26313b');
+   if(layer.paint&&('icon-color'in layer.paint))set('icon-color','#d2dce5');
+  }
+ }
+ console.info('Route Tracker dark map palette applied to',changed,'style properties');
+}
+function applyDarkPaletteWhenReady(){
+ if(document.body.dataset.theme!=='dark')return;
+ applyCustomDarkMapPalette();
+}
+map.on('style.load',()=>{
+ if(document.body.dataset.theme==='dark')applyCustomDarkMapPalette();
+ // Add 3D buildings and restore route overlays after any basemap style change.
  if(map.getSource('openmaptiles')&&!map.getStyle().layers.some(layer=>layer.type==='fill-extrusion')){
   const firstSymbol=map.getStyle().layers.find(layer=>layer.type==='symbol'&&layer.layout&&layer.layout['text-field']);
   try{map.addLayer({id:'route-tracker-3d-buildings',type:'fill-extrusion',source:'openmaptiles','source-layer':'building',minzoom:14,paint:{'fill-extrusion-color':'#c8c3b9','fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-height':['coalesce',['get','render_height'],0],'fill-extrusion-opacity':0.82}},firstSymbol?.id);}catch(err){console.warn('3D building layer unavailable:',err)}
  }
  if(map3dEnabled)map.setPitch(55);
+ Object.entries(routeLayerCache).forEach(([kind,item])=>setMapRouteLayer(kind,item.geometry,item.style));
+ refreshRouteOverlaysForTheme(document.body.dataset.theme||'light');
 });
 updateMapOrientationButton();update3dButton();updateLandscapeRunMode();
 function createMapIcon({html,iconSize=[26,26]}){return {html,size:iconSize}}
@@ -186,9 +290,10 @@ function createMapMarker(latlng,{icon,zIndexOffset=0,interactive=true,rotationAl
  return marker;
 }
 const ROUTE_LAYER_IDS={planned:'route-tracker-planned-route',navigation:'route-tracker-navigation-route'};
+const routeLayerCache={};
 function routeFeature(geometry){return {type:'Feature',properties:{},geometry};}
 function setMapRouteLayer(kind,geometry,style={}){
- const id=ROUTE_LAYER_IDS[kind];if(!id||!geometry)return;
+ const id=ROUTE_LAYER_IDS[kind];if(!id||!geometry)return;routeLayerCache[kind]={geometry,style:{...style}};
  const apply=()=>{
   if(!map.isStyleLoaded()){map.once('idle',()=>setMapRouteLayer(kind,geometry,style));return;}
   try{
@@ -202,7 +307,29 @@ function setMapRouteLayer(kind,geometry,style={}){
  };
  if(map.isStyleLoaded())apply();else map.once('load',apply);
 }
-function removeMapRouteLayer(kind){const id=ROUTE_LAYER_IDS[kind];if(!id)return;try{if(map.getLayer(id))map.removeLayer(id);if(map.getSource(id))map.removeSource(id);}catch(err){console.warn('Could not remove MapLibre route layer:',err)}}
+function refreshRouteOverlaysForTheme(theme){
+ const apply=()=>{
+  if(!map.isStyleLoaded()){map.once('idle',apply);return;}
+  for(const [kind,item] of Object.entries(routeLayerCache)){
+   const id=ROUTE_LAYER_IDS[kind];
+   if(!map.getLayer(id)){
+    setMapRouteLayer(kind,item.geometry,item.style);
+   }
+   if(map.getLayer(id)){
+    try{
+     map.setLayoutProperty(id,'visibility','visible');
+     map.setPaintProperty(id,'line-color',theme==='dark'?'#35c8ff':(item.style.color||'#2563eb'));
+     map.setPaintProperty(id,'line-width',theme==='dark'?8:(item.style.width||5));
+     map.setPaintProperty(id,'line-opacity',theme==='dark'?1:(item.style.opacity??0.88));
+     // Keep the active route above basemap details and 3D buildings.
+     map.moveLayer(id);
+    }catch(err){console.warn('Could not refresh route overlay:',err);}
+   }
+  }
+ };
+ apply();
+}
+function removeMapRouteLayer(kind){const id=ROUTE_LAYER_IDS[kind];if(!id)return;delete routeLayerCache[kind];try{if(map.getLayer(id))map.removeLayer(id);if(map.getSource(id))map.removeSource(id);}catch(err){console.warn('Could not remove MapLibre route layer:',err)}}
 function routeBounds(geometry){const bounds=new maplibregl.LngLatBounds();const coords=geometry?.type==='LineString'?geometry.coordinates:[];coords.forEach(c=>{if(Array.isArray(c)&&c.length>=2&&Number.isFinite(c[0])&&Number.isFinite(c[1]))bounds.extend(c)});return bounds;}
 function removeMapOverlay(layer){if(layer?.remove)layer.remove()}
 function mapFitPoints(valid,padding=24,maxZoom=13){if(!valid.length)return;const b=new maplibregl.LngLatBounds();valid.forEach(p=>b.extend([p.lon,p.lat]));map.fitBounds(b,{padding,maxZoom,duration:500})}
