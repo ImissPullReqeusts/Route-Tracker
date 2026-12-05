@@ -15,7 +15,7 @@ h2{font-size:1rem;margin:0 0 10px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 input,select,button{font:inherit;border-radius:10px;border:1px solid #cbd5e1;padding:10px;background:white;color:inherit}
 input{min-width:0;flex:1}button{cursor:pointer;font-weight:600}button.primary{background:#1767d1;color:white;border-color:#1767d1}button.warn{background:#fff2e5;border-color:#fed7aa;color:#9a3412}button.small{padding:7px 9px;font-size:.85rem}
-#map{height:330px;border-radius:12px;z-index:1;overflow:hidden}.maplibregl-ctrl-attrib{font-size:10px}.map-marker{display:block;cursor:pointer;user-select:none}.maplibregl-popup-content{font:13px system-ui,sans-serif;border-radius:9px;padding:9px 12px}.maplibregl-ctrl-group button{width:30px;height:30px}
+#map{height:330px;border-radius:12px;z-index:1;overflow:hidden}.maplibregl-ctrl-attrib{font-size:10px}.map-marker{display:block;cursor:pointer;user-select:none}.maplibregl-popup-content{font:13px system-ui,sans-serif;border-radius:9px;padding:9px 12px}
 #navCard{margin:10px 0;padding:12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px}#navTitle{font-size:.82rem;font-weight:750;color:#475569;margin-bottom:7px}#navManeuver{display:flex;align-items:center;gap:12px;min-width:0}#navManeuverIcon{width:54px;height:54px;flex:0 0 54px;display:grid;place-items:center;border-radius:12px;background:#dbeafe;color:#1d4ed8;font-size:2rem;font-weight:800;line-height:1}#navManeuverText{min-width:0}#navDistance{font-size:1.35rem;font-weight:850;line-height:1.1;margin:0 0 4px;font-variant-numeric:tabular-nums}#navInstruction{font-size:.92rem;font-weight:700;color:#1e293b;min-height:1.2em}#navRoadDistance{font-size:.72rem;color:#64748b;margin-top:7px}#activeRunControls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#runPanel{scroll-margin-top:10px}
 .stop{flex-wrap:wrap}.stop .info{flex:1 0 100%;min-width:0;order:3}.stop .num{order:2}.stop .drag-handle{order:1}.stop .badge{order:4;margin-left:auto}.stop .stop-actions{order:5;display:flex;flex-wrap:wrap;gap:6px;width:100%;padding-left:32px}
 .stop .name{font-size:.98rem;line-height:1.35;margin-bottom:3px}
@@ -57,6 +57,7 @@ body[data-theme="dark"] .maplibregl-ctrl-3d button[aria-pressed="true"]{backgrou
 .history-route{border:1px solid #e2e8f0;border-radius:12px;margin:9px 0;overflow:hidden}.history-route>summary{cursor:pointer;padding:11px;background:#f8fafc;font-weight:700;display:flex;justify-content:space-between;gap:8px}.history-route-body{padding:10px}.history-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:8px 0}.calendar-day{min-height:38px;padding:4px 2px;border:1px solid #e2e8f0;border-radius:7px;background:#fff;text-align:center;font-size:.8rem;cursor:pointer}.calendar-day.muted{opacity:.35}.calendar-day.has-run{border-color:#60a5fa;background:#eff6ff;font-weight:700}.calendar-day.selected{outline:2px solid #2563eb;outline-offset:1px}.calendar-day .day-dot{display:block;color:#2563eb;font-size:.65rem;line-height:1}.calendar-weekday{text-align:center;font-size:.7rem;color:#64748b;font-weight:700}.history-run-select{border:1px solid #dbeafe;background:#f8fafc;border-radius:10px;padding:9px;margin:6px 0}.history-run-select.selected-baseline{border-color:#15803d;background:#f0fdf4}.history-run-select.selected-comparison{border-color:#b91c1c;background:#fef2f2}.history-compare-summary{border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc;padding:12px;margin-bottom:10px}.history-compare-summary .delta{font-size:1.3rem;font-weight:800}.history-compare-summary .delta.faster{color:#15803d}.history-compare-summary .delta.slower{color:#b91c1c}.history-compare-section{padding:6px 0;border-bottom:1px solid #e5e7eb;font-size:.84rem}.history-compare-section:last-child{border-bottom:0}.history-run-detail{margin:8px 0;padding:12px;border:1px solid #93c5fd;border-radius:12px;background:#eff6ff}.history-detail-leg{padding:7px 0;border-bottom:1px solid #dbeafe;font-size:.86rem}.history-detail-leg:last-child{border-bottom:0}@media(max-width:450px){.calendar-day{min-height:34px}.history-route>summary{font-size:.9rem}}
 
 
+/* Theme colours: keep light-mode rules above and dark overrides together below. */
 /* Dark theme */
 body[data-theme="dark"]{background:#111827;color:#e5e7eb}
 body[data-theme="dark"] .panel{background:#1f2937;box-shadow:0 2px 10px #0005}
@@ -100,6 +101,7 @@ body[data-theme="dark"] .historyleg,body[data-theme="dark"] .historyitem,body[da
 body[data-theme="dark"] .note,body[data-theme="dark"] .stop .sub,body[data-theme="dark"] .historymeta{color:#9ca3af}
 body[data-theme="dark"] #status{color:#cbd5e1}
 body[data-theme="dark"] .faster{color:#4ade80}body[data-theme="dark"] .slower{color:#fbbf24}
+/* Responsive navigation layouts: portrait remains the normal document flow. */
 /* Landscape driving view: full-screen map with compact floating information. */
 @media (orientation:landscape) and (max-height:600px) and (max-width:1000px){
  body.landscape-running{overflow:hidden}body.landscape-running header{display:none}
@@ -278,10 +280,6 @@ function applyCustomDarkMapPalette(){
   }
  }
  console.info('Route Tracker dark map palette applied to',changed,'style properties');
-}
-function applyDarkPaletteWhenReady(){
- if(document.body.dataset.theme!=='dark')return;
- applyCustomDarkMapPalette();
 }
 map.on('style.load',()=>{
  if(document.body.dataset.theme==='dark')applyCustomDarkMapPalette();
@@ -497,7 +495,6 @@ $('loadRoute').onclick=()=>{if(activeRun)return alert('Route editing is locked d
 };
 $('deleteRoute').onclick=()=>{if(activeRun)return alert('Route editing is locked during an active run.');let n=$('savedRoutes').value;if(!n)return alert('Select a saved route first.');if(confirm(`Permanently delete saved route \"${n}\"? This will not delete run history.`)){delete routes[n];refreshRouteSelect();$('routeName').value='';saveData();alert('Saved route deleted. Run history was kept.')}};
 function checkpoints(){let out=[],groupsDone=new Set();points.forEach((p,i)=>{if(p.group){if(groupsDone.has(p.group))return;groupsDone.add(p.group);let members=points.map((x,j)=>({...x,index:j})).filter(x=>x.group===p.group);members.forEach((m,k)=>out.push({...m,type:'areaPoint',areaName:p.group,areaFirst:k===0,areaLast:k===members.length-1,areaMemberCount:members.length}));}else if(p.type==='checkpoint')out.push({...p,type:'checkpoint',index:i})});return out}
-function nextCheckpointIndex(){if(!activeRun)return -1;return activeRun.nextCp}
 function endpointIndex(item){return item?.index??0}
 function routeKmBetween(fromIndex,toIndex){if(!routeCumulativeMeters.length)return 0;let a=routeCumulativeMeters[fromIndex]||0,b=routeCumulativeMeters[toIndex]||0;return Math.max(0,b-a)/1000}
 function updateProgress(){if(!activeRun)return;let seq=activeRun.sequence,startIndex=endpointIndex(seq[0]),lastDone=activeRun.nextCp>1?endpointIndex(seq[activeRun.nextCp-1]):startIndex,endIndex=endpointIndex(seq[seq.length-1]);let completedKm=routeKmBetween(startIndex,lastDone),totalKm=routeKmBetween(startIndex,endIndex),gpsKm=Math.max(0,(Number(activeRun.liveRouteKm)||0)-((routeCumulativeMeters[startIndex]||0)/1000));let doneKm=Math.max(completedKm,Math.min(totalKm,gpsKm));let pct=totalKm>0?Math.round(Math.min(1,doneKm/totalKm)*100):0;let d=translations[currentLanguage()]||translations.en;$('progressText').textContent=`${doneKm.toFixed(2)} / ${totalKm.toFixed(2)} ${d.progressKm||'km completed'}`;$('progressPercent').textContent=pct+'%';$('progressBar').style.width=pct+'%';updateStopStatuses()}
