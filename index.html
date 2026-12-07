@@ -497,7 +497,40 @@ $('deleteRoute').onclick=()=>{if(activeRun)return alert('Route editing is locked
 function checkpoints(){let out=[],groupsDone=new Set();points.forEach((p,i)=>{if(p.group){if(groupsDone.has(p.group))return;groupsDone.add(p.group);let members=points.map((x,j)=>({...x,index:j})).filter(x=>x.group===p.group);members.forEach((m,k)=>out.push({...m,type:'areaPoint',areaName:p.group,areaFirst:k===0,areaLast:k===members.length-1,areaMemberCount:members.length}));}else if(p.type==='checkpoint')out.push({...p,type:'checkpoint',index:i})});return out}
 function endpointIndex(item){return item?.index??0}
 function routeKmBetween(fromIndex,toIndex){if(!routeCumulativeMeters.length)return 0;let a=routeCumulativeMeters[fromIndex]||0,b=routeCumulativeMeters[toIndex]||0;return Math.max(0,b-a)/1000}
-function updateProgress(){if(!activeRun)return;let seq=activeRun.sequence,startIndex=endpointIndex(seq[0]),lastDone=activeRun.nextCp>1?endpointIndex(seq[activeRun.nextCp-1]):startIndex,endIndex=endpointIndex(seq[seq.length-1]);let completedKm=routeKmBetween(startIndex,lastDone),totalKm=routeKmBetween(startIndex,endIndex),gpsKm=Math.max(0,(Number(activeRun.liveRouteKm)||0)-((routeCumulativeMeters[startIndex]||0)/1000));let doneKm=Math.max(completedKm,Math.min(totalKm,gpsKm));let pct=totalKm>0?Math.round(Math.min(1,doneKm/totalKm)*100):0;let d=translations[currentLanguage()]||translations.en;$('progressText').textContent=`${doneKm.toFixed(2)} / ${totalKm.toFixed(2)} ${d.progressKm||'km completed'}`;$('progressPercent').textContent=pct+'%';$('progressBar').style.width=pct+'%';updateStopStatuses()}
+function updateProgress(){
+ if(!activeRun)return;
+ const seq=activeRun.sequence,startIndex=endpointIndex(seq[0]),endIndex=endpointIndex(seq[seq.length-1]);
+ const totalKm=routeKmBetween(startIndex,endIndex);
+ const nextItem=seq[activeRun.nextCp];
+ const nextIndex=nextItem?endpointIndex(nextItem):endIndex;
+ const plannedAfterNextKm=nextItem?routeKmBetween(nextIndex,endIndex):0;
+ const now=Date.now();
+ const liveDistanceFresh=Number.isFinite(Number(activeRun.liveToNextMeters))&&Number.isFinite(Number(activeRun.liveToNextAt))&&now-Number(activeRun.liveToNextAt)<45000;
+ let remainingKm;
+ if(nextItem&&liveDistanceFresh){
+  // Use real driving distance from the current GPS position to the next checkpoint,
+  // then add the planned distance from that checkpoint to the finish.
+  remainingKm=Math.max(0,Number(activeRun.liveToNextMeters)/1000)+plannedAfterNextKm;
+ }else{
+  // Fallback to the latest GPS projection. Unlike the old max() logic, this can regress.
+  const here=lastGpsPosition;
+  if(here&&routeGeometry){
+   const projection=projectGpsToRoute(here);
+   const routeStartKm=(routeCumulativeMeters[startIndex]||0)/1000;
+   const projectedDoneKm=Math.max(0,projection.km-routeStartKm);
+   remainingKm=Math.max(0,totalKm-projectedDoneKm);
+  }else{
+   const routeStartKm=(routeCumulativeMeters[startIndex]||0)/1000;
+   const gpsKm=Math.max(0,(Number(activeRun.liveRouteKm)||0)-routeStartKm);
+   remainingKm=Math.max(0,totalKm-gpsKm);
+  }
+ }
+ const doneKm=Math.max(0,Math.min(totalKm,totalKm-remainingKm));
+ const pct=totalKm>0?Math.round(Math.max(0,Math.min(1,doneKm/totalKm))*100):0;
+ const d=translations[currentLanguage()]||translations.en;
+ $('progressText').textContent=`${doneKm.toFixed(2)} / ${totalKm.toFixed(2)} ${d.progressKm||'km completed'}`;
+ $('progressPercent').textContent=pct+'%';$('progressBar').style.width=pct+'%';updateStopStatuses();
+}
 async function prepareRouteDistance(){const valid=points.map((p,i)=>({...p,index:i})).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon));routeCumulativeMeters=Array(points.length).fill(0);routeGeometry=null;routeGeometryCum=[];if(valid.length<2){routeDistanceReady=true;return}try{const coords=valid.map(p=>`${p.lon},${p.lat}`).join(';');const res=await fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`);const d=await res.json();if(d.code==='Ok'&&d.routes?.[0]?.legs?.length){let cumulative=0;valid.forEach((p,k)=>{if(k>0)cumulative+=d.routes[0].legs[k-1]?.distance||distanceM(valid[k-1],p);routeCumulativeMeters[p.index]=cumulative});routeGeometry=d.routes[0].geometry.coordinates.map(c=>({lon:c[0],lat:c[1]}));routeGeometryCum=[0];for(let i=1;i<routeGeometry.length;i++)routeGeometryCum.push(routeGeometryCum[i-1]+distanceM(routeGeometry[i-1],routeGeometry[i]));routeDistanceReady=true;return}}catch(e){}let cumulative=0;valid.forEach((p,k)=>{if(k>0)cumulative+=distanceM(valid[k-1],p);routeCumulativeMeters[p.index]=cumulative});routeDistanceReady=true}
 function projectGpsToRoute(here){if(!routeGeometry||routeGeometry.length<2)return {km:0,distance:Infinity};let bestDist=Infinity,bestKm=0;for(let i=1;i<routeGeometry.length;i++){const a=routeGeometry[i-1],b=routeGeometry[i],lat0=(a.lat+b.lat+here.lat)/3*Math.PI/180,scaleX=111320*Math.cos(lat0),scaleY=111320;const ax=(a.lon-here.lon)*scaleX,ay=(a.lat-here.lat)*scaleY,bx=(b.lon-here.lon)*scaleX,by=(b.lat-here.lat)*scaleY,dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy,t=l2?Math.max(0,Math.min(1,(-(ax*dx+ay*dy))/l2)):0,px=ax+t*dx,py=ay+t*dy,d=px*px+py*py;if(d<bestDist){bestDist=d;bestKm=(routeGeometryCum[i-1]+t*(routeGeometryCum[i]-routeGeometryCum[i-1]))/1000}}return {km:bestKm,distance:Math.sqrt(bestDist)}}
 function updateStopStatuses(){if(!activeRun)return;let completed=new Set(),current=new Set();activeRun.sequence.slice(0,activeRun.nextCp).forEach(it=>{if(it.type==='area')it.members.forEach(m=>completed.add(m.index));else completed.add(it.index)});let target=activeRun.sequence[activeRun.nextCp];if(target)current.add(target.index);document.querySelectorAll('#stops .stop[data-index]').forEach(el=>{let i=+el.dataset.index;el.classList.toggle('completed',completed.has(i));el.classList.toggle('current',!completed.has(i)&&current.has(i))});document.querySelectorAll('#stops .groupbox').forEach(box=>{let inds=[...box.querySelectorAll('.stop[data-index]')].map(el=>+el.dataset.index);box.classList.toggle('area-completed',inds.length&&inds.every(i=>completed.has(i)));box.classList.toggle('area-current',inds.some(i=>current.has(i))&&!inds.some(i=>completed.has(i)))});}
@@ -515,8 +548,8 @@ function completeNextSection(now=Date.now(),source='manual'){
 function targetForActive(){if(!activeRun)return null;return activeRun.sequence[activeRun.nextCp]||null}
 function clearNavLine(){if(navRouteLine){removeMapRouteLayer('navigation');navRouteLine=null}}
 function updateGpsArrowOrientation(){if(!userMarker)return;const angle=mapHeadingUp?0:lastGpsHeading;const html=`<div style="width:34px;height:34px;transform:rotate(${angle}deg);filter:drop-shadow(0 1px 3px #0008)"><svg viewBox="0 0 34 34" width="34" height="34"><path d="M17 2 L29 29 L17 23 L5 29 Z" fill="#f97316" stroke="white" stroke-width="3" stroke-linejoin="round"/></svg></div>`;userMarker.setIcon(createMapIcon({html,iconSize:[34,34]}))}
-function etaClock(durationMs){
- const arrival=new Date(Date.now()+Math.max(0,durationMs));
+function etaClock(durationMs,baseTime=Date.now()){
+ const arrival=new Date(baseTime+Math.max(0,durationMs));
  const lang=currentLanguage();
  const locale=({en:'en-GB',nl:'nl-NL',es:'es-ES',de:'de-DE',fr:'fr-FR'})[lang]||'en-GB';
  return arrival.toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit',hour12:false});
@@ -593,9 +626,47 @@ function updateRunEta(){
  }
  const nextEstimate=nextTargetIndex>=0?estimateUntil(nextTargetIndex):null;
  const finishEstimate=lastIndex>=activeRun.nextCp?estimateUntil(lastIndex):null;
+ const now=Date.now();
+ const elapsedCurrentSection=Math.max(0,now-activeRun.lastSectionTime);
+ let currentSectionRemaining=null;
+
+ // Start with the historical estimate minus time already spent on this section.
+ // Once GPS has tracked enough of the current section, use the actual progress
+ // and elapsed time to predict its remaining duration. This lets the ETA move
+ // earlier when the driver is ahead of the historical pace, and later when behind.
+ if(activeRun.nextCp>0&&activeRun.nextCp<seq.length){
+  const currentItem=seq[activeRun.nextCp];
+  const previousItem=seq[activeRun.nextCp-1];
+  const currentAverage=averageHistoricalSection(history,nextLabel(previousItem),nextLabel(currentItem));
+  if(currentAverage!==null){
+   currentSectionRemaining=Math.max(0,currentAverage-elapsedCurrentSection);
+   const fromIndex=endpointIndex(previousItem);
+   const toIndex=endpointIndex(currentItem);
+   const startKm=(routeCumulativeMeters[fromIndex]||0)/1000;
+   const endKm=(routeCumulativeMeters[toIndex]||0)/1000;
+   const sectionKm=endKm-startKm;
+   const gpsIsFresh=gpsLastAcceptedAt>0&&(now-gpsLastAcceptedAt)<20000;
+   if(gpsIsFresh&&elapsedCurrentSection>=45000&&sectionKm>0.05){
+    const progress=Math.max(0,Math.min(0.98,((Number(activeRun.liveRouteKm)||0)-startKm)/sectionKm));
+    if(progress>=0.08){
+     currentSectionRemaining=elapsedCurrentSection*(1-progress)/progress;
+    }
+   }
+  }
+ }
+
+ // Replace the historical full duration for the current section with its
+ // live-pace remaining time. Later sections continue to use historical averages.
+ const currentAverage=activeRun.nextCp>0&&activeRun.nextCp<seq.length
+  ?averageHistoricalSection(history,nextLabel(seq[activeRun.nextCp-1]),nextLabel(seq[activeRun.nextCp]))
+  :null;
+ const nextRemaining=nextEstimate===null||currentSectionRemaining===null||currentAverage===null
+  ?null:Math.max(0,nextEstimate-currentAverage+currentSectionRemaining);
+ const finishRemaining=finishEstimate===null||currentSectionRemaining===null||currentAverage===null
+  ?null:Math.max(0,finishEstimate-currentAverage+currentSectionRemaining);
  const noHistory=!history.length?(d.etaNoData||'No previous route history'):(d.etaNoData||'No estimate available');
- $('etaNext').textContent=nextTargetIndex<0?'—':nextEstimate===null?noHistory:etaClock(nextEstimate);
- $('etaFinish').textContent=lastIndex<activeRun.nextCp?'—':finishEstimate===null?noHistory:etaClock(finishEstimate);
+ $('etaNext').textContent=nextTargetIndex<0?'—':nextRemaining===null?noHistory:etaClock(nextRemaining,now);
+ $('etaFinish').textContent=lastIndex<activeRun.nextCp?'—':finishRemaining===null?noHistory:etaClock(finishRemaining,now);
 }
 function normalizeAngle(deg){return ((deg%360)+360)%360}
 function angleDifference(a,b){return ((b-a+540)%360)-180}
@@ -761,6 +832,7 @@ function updateNavigation(here,force){
    const approach=nextStep===depart?(Number(route.distance)||0):(Number(depart?.distance)||0);
    const maneuver=maneuverPresentation(nextStep,approach);
    const roadMeters=Number(route.distance)||0;
+   activeRun.liveToNextMeters=roadMeters;activeRun.liveToNextAt=Date.now();updateProgress();
    const roadDistance=roadMeters>=1000?(roadMeters/1000).toFixed(1)+' km':Math.round(roadMeters)+' m';
    $('navDistance').textContent=maneuver.distanceLabel;
    $('navInstruction').textContent=maneuver.label+(nextStep?.name&&maneuver.label!=='You are at the checkpoint'?' · '+nextStep.name:'');
@@ -802,7 +874,7 @@ function releaseScreenWakeLock(){try{wakeLock?.release()}catch(e){}wakeLock=null
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&activeRun&&!activeRun.pausedAt)requestScreenWakeLock()});
 function routeFingerprintMatch(a,b){if(!a||!b||a.length!==b.length)return false;return a.every((p,i)=>{let q=b[i];return p.type===q.type&&Math.abs(Number(p.lat)-Number(q.lat))<0.00015&&Math.abs(Number(p.lon)-Number(q.lon))<0.00015&&String(p.group||'')===String(q.group||'')})}
 function matchingSavedRoute(){let loaded=points;for(const [name,route] of Object.entries(routes)){if(routeFingerprintMatch(loaded,normalizeRoute(route)))return name}return null}
-$('startRun').onclick=async()=>{if(activeRun)return;let seq=checkpoints();if(seq.length<2)return alert('A route needs at least two major checkpoints/areas.');let typedName=$('routeName').value.trim(),matched=matchingSavedRoute(),routeName=matched||typedName||'Unnamed route';if(matched){routeName=matched;$('routeName').value=matched;} $('startRun').disabled=true;$('status').textContent='Preparing route distance…';await prepareRouteDistance();let first=seq[0];if(routeLine){removeMapRouteLayer('planned');routeLine=null;}gpsInitialized=false;gpsLastAcceptedAt=0;gpsLastAcceptedKm=null;gpsLastAcceptedPosition=null;navRequestKey=null;navLastOrigin=null;navTargetKey=null;navRequestId++;lastNavFetch=0;filteredGpsHeading=null;lastZoomBand=null;pendingZoomBand=null;pendingZoomSince=0;lastZoomChangeAt=0;activeRun={routeName,started:Date.now(),lastSectionTime:Date.now(),pausedTotal:0,pausedAt:null,nextCp:1,legs:[],areaTimes:[],areaStartedAt:null,liveRouteKm:0,sequence:seq,startLabel:nextLabel(first)};lockRouteEditor(true);updateLandscapeRunMode();$('pauseRun').disabled=false;$('pauseRun').textContent='Pause';$('checkpoint').disabled=false;$('finishRun').disabled=false;$('status').textContent=`Route started at ${nextLabel(first)} · GPS detection active`;$('checkpoint').textContent=`Complete: ${nextLabel(seq[1])}`;clockInterval=setInterval(()=>{$('timer').textContent=fmt(elapsedRun());renderComparison();updateProgress();updateRunEta()},1000);updateProgress();renderComparison();updateRunMarkers();updateRunEta();$('navTitle').textContent=`Next: ${nextLabel(seq[1])}`;$('navManeuverIcon').textContent='↑';$('navDistance').textContent='Waiting for GPS…';$('navInstruction').textContent='Directions will appear here.';$('navRoadDistance').textContent='';requestScreenWakeLock();startGps()};
+$('startRun').onclick=async()=>{if(activeRun)return;let seq=checkpoints();if(seq.length<2)return alert('A route needs at least two major checkpoints/areas.');let typedName=$('routeName').value.trim(),matched=matchingSavedRoute(),routeName=matched||typedName||'Unnamed route';if(matched){routeName=matched;$('routeName').value=matched;} $('startRun').disabled=true;$('status').textContent='Preparing route distance…';await prepareRouteDistance();let first=seq[0];if(routeLine){removeMapRouteLayer('planned');routeLine=null;}gpsInitialized=false;gpsLastAcceptedAt=0;gpsLastAcceptedKm=null;gpsLastAcceptedPosition=null;navRequestKey=null;navLastOrigin=null;navTargetKey=null;navRequestId++;lastNavFetch=0;filteredGpsHeading=null;lastZoomBand=null;pendingZoomBand=null;pendingZoomSince=0;lastZoomChangeAt=0;activeRun={routeName,started:Date.now(),lastSectionTime:Date.now(),pausedTotal:0,pausedAt:null,nextCp:1,legs:[],areaTimes:[],areaStartedAt:null,liveRouteKm:0,liveToNextMeters:null,liveToNextAt:0,sequence:seq,startLabel:nextLabel(first)};lockRouteEditor(true);updateLandscapeRunMode();$('pauseRun').disabled=false;$('pauseRun').textContent='Pause';$('checkpoint').disabled=false;$('finishRun').disabled=false;$('status').textContent=`Route started at ${nextLabel(first)} · GPS detection active`;$('checkpoint').textContent=`Complete: ${nextLabel(seq[1])}`;clockInterval=setInterval(()=>{$('timer').textContent=fmt(elapsedRun());renderComparison();updateProgress();updateRunEta()},1000);updateProgress();renderComparison();updateRunMarkers();updateRunEta();$('navTitle').textContent=`Next: ${nextLabel(seq[1])}`;$('navManeuverIcon').textContent='↑';$('navDistance').textContent='Waiting for GPS…';$('navInstruction').textContent='Directions will appear here.';$('navRoadDistance').textContent='';requestScreenWakeLock();startGps()};
 $('pauseRun').onclick=()=>{
  if(!activeRun)return;
  if(!activeRun.pausedAt){
