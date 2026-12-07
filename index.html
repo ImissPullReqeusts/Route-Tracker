@@ -178,7 +178,7 @@ body[data-theme="dark"] .maplibregl-ctrl-3d button[aria-pressed="true"]{backgrou
 }
 body[data-theme="dark"] #navManeuverIcon{background:#1e4770;color:#7dd3fc}
 #navManeuverText{min-width:0;flex:1}
-#navDistance{font-size:1.35rem;font-weight:850;line-height:1.15;margin:0 0 4px;font-variant-numeric:tabular-nums}
+#navDistance{font-size:1.35rem;font-weight:850;line-height:1.15;margin:0 0 4px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
 #navInstruction{font-size:.94rem;font-weight:700;color:var(--text);min-height:1.2em;overflow-wrap:break-word}
 #navInstruction.is-compact{font-size:.85rem}
 #navInstruction.is-very-compact{font-size:.78rem}
@@ -195,7 +195,7 @@ body[data-theme="dark"] #navManeuverIcon{background:#1e4770;color:#7dd3fc}
 }
 #runEta .run-eta-item{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
 #runEta .run-eta-label{font-size:.72rem;line-height:1.2;color:var(--text-subtle)}
-#runEta .run-eta-value{font-size:.98rem;font-weight:750;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:break-word}
+#runEta .run-eta-value{font-size:.98rem;font-weight:750;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;max-width:100%}
 
 .run-controls-panel{
   container-type:inline-size;
@@ -671,8 +671,8 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
   }
 
   body.landscape-running #runEta{
-    grid-template-columns:repeat(3,minmax(0,1fr));
-    gap:7px;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:6px 10px;
     margin-top:8px;
     padding-top:7px;
     border-color:var(--landscape-panel-border);
@@ -1060,12 +1060,38 @@ function setFinishButtonLabel(){
   btn.innerHTML=`<span class="btn-label-full">${safe(d.finish||'Finish route')}</span><span class="btn-label-short">${safe(d.finishShort||'Stop')}</span>`;
 }
 
+function fitTextToBox(el,maxPx,minPx){
+  if(!el||!el.clientWidth)return;
+  el.style.fontSize='';
+  const computedMax=maxPx||parseFloat(getComputedStyle(el).fontSize)||16;
+  let size=computedMax;
+  el.style.fontSize=size+'px';
+  while(size>minPx&&(el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1)){
+    size-=0.5;
+    el.style.fontSize=size+'px';
+  }
+}
+
+function fitPanelTexts(){
+  const landscape=isLandscapeRunningViewport();
+  const navInst=$('navInstruction');
+  if(navInst)fitTextToBox(navInst,landscape?16:15,10.5);
+  const navDist=$('navDistance');
+  if(navDist)fitTextToBox(navDist,landscape?24:22,13);
+  const navTitle=$('navTitle');
+  if(navTitle)fitTextToBox(navTitle,landscape?13.5:13.5,10);
+  const timerEl=$('timer');
+  if(timerEl)fitTextToBox(timerEl,landscape?32:33,18);
+  document.querySelectorAll('#runEta .run-eta-value').forEach(el=>fitTextToBox(el,landscape?14.5:15.5,10.5));
+}
+
 function applyNavTextScale(){
   const el=$('navInstruction');
   if(!el)return;
   const len=el.textContent.trim().length;
   el.classList.toggle('is-compact',len>34&&len<=58);
   el.classList.toggle('is-very-compact',len>58);
+  requestAnimationFrame(fitPanelTexts);
 }
 
 function applyLanguage(){
@@ -2208,6 +2234,7 @@ function updateRunEta(){
   const noHistory=!history.length?(d.etaNoData||'No previous route history'):(d.etaNoData||'No estimate available');
   $('etaNext').textContent=nextTargetIndex<0?'—':nextRemaining===null?noHistory:etaClock(nextRemaining,now);
   $('etaFinish').textContent=lastIndex<activeRun.nextCp?'—':finishRemaining===null?noHistory:etaClock(finishRemaining,now);
+  requestAnimationFrame(fitPanelTexts);
 }
 
 function normalizeAngle(deg){return ((deg%360)+360)%360}
@@ -3116,8 +3143,12 @@ function setupFloatingLandscapePanels(){
     saved[cfg.id]=state;
   });
   save();
-  window.addEventListener('rct-layout-mode-change',()=>panelRefreshers.forEach(refresh=>refresh()));
-  window.addEventListener('resize',()=>panelRefreshers.forEach(refresh=>refresh()));
+  window.addEventListener('rct-layout-mode-change',()=>{panelRefreshers.forEach(refresh=>refresh());requestAnimationFrame(fitPanelTexts)});
+  window.addEventListener('resize',()=>{panelRefreshers.forEach(refresh=>refresh());requestAnimationFrame(fitPanelTexts)});
+  if(typeof ResizeObserver!=='undefined'){
+    const ro=new ResizeObserver(()=>fitPanelTexts());
+    panels.forEach(cfg=>{const el=$(cfg.id);if(el)ro.observe(el)});
+  }
 }
 setupFloatingLandscapePanels();
 
