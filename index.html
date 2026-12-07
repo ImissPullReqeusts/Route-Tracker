@@ -172,9 +172,21 @@ body[data-theme="dark"] .maplibregl-ctrl-3d button[aria-pressed="true"]{backgrou
   border-radius:12px;
   background:var(--surface-accent-strong);
   color:#1d4ed8;
-  font-size:2rem;
-  font-weight:800;
   line-height:1;
+}
+#navManeuverIcon svg{
+  width:64%;
+  height:64%;
+  display:block;
+}
+.gps-arrow-wrap{
+  width:42px;
+  height:42px;
+  display:grid;
+  place-items:center;
+  transform-origin:50% 50%;
+  transition:transform .32s linear;
+  will-change:transform;
 }
 body[data-theme="dark"] #navManeuverIcon{background:#1e4770;color:#7dd3fc}
 #navManeuverText{min-width:0;flex:1}
@@ -262,7 +274,7 @@ body.run-active #checkpoint:disabled{
   .btn-label-short{display:inline}
 }
 @container (max-width:240px){
-  #navManeuverIcon{width:40px;height:40px;flex-basis:40px;font-size:1.35rem}
+  #navManeuverIcon{width:40px;height:40px;flex-basis:40px}
   #navDistance{font-size:1.15rem}
   #runEta{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
@@ -638,7 +650,6 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
     width:clamp(40px,15cqi,56px);
     height:clamp(40px,15cqi,56px);
     flex:0 0 clamp(40px,15cqi,56px);
-    font-size:clamp(1.35rem,6.5cqi,1.9rem);
   }
   body.landscape-running #navDistance{
     font-size:clamp(18px,7.2cqi,28px);
@@ -777,7 +788,7 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
     <div id="navCard">
       <div id="navTitle">Next checkpoint: —</div>
       <div id="navManeuver">
-        <div id="navManeuverIcon" aria-hidden="true">↑</div>
+        <div id="navManeuverIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg></div>
         <div id="navManeuverText">
           <div id="navDistance">Start a route for navigation</div>
           <div id="navInstruction">Road navigation will appear here while running.</div>
@@ -1229,7 +1240,7 @@ $('languageSelect').addEventListener('change',e=>{
 let points=[],runs=[],routes={},activeRun=null,clockInterval=null,routeLine=null,markers=[],gpsWatch=null;
 let selectedPoints=new Set(),userMarker=null,navRouteLine=null,lastNavFetch=0,lastGpsPosition=null;
 let navRequestKey=null,navLastOrigin=null,navTargetKey=null,navRequestId=0;
-let routeCumulativeMeters=[],routeDistanceReady=false,routeGeometry=null,routeGeometryCum=[],lastGpsHeading=0;
+let routeCumulativeMeters=[],routeDistanceReady=false,routeGeometry=null,routeGeometryCum=[],activeNavGeometry=null,lastGpsHeading=0;
 let wakeLock=null,selectedCompareRoute=localStorage.getItem('rct_compare_route')||null;
 let historyBaselineId=null,historyCompareId=null,historyDetailId=null,historyMonthByRoute={},historyDayByRoute={},historyOpenByRoute={};
 let gpsLastAcceptedAt=0,gpsLastAcceptedKm=null,gpsLastAcceptedPosition=null,gpsInitialized=false,lastGpsAccuracy=999,lastGpsSpeed=0;
@@ -2118,12 +2129,70 @@ function completeNextSection(now=Date.now(),source='manual'){
 }
 
 function targetForActive(){if(!activeRun)return null;return activeRun.sequence[activeRun.nextCp]||null}
-function clearNavLine(){if(navRouteLine){removeMapRouteLayer('navigation');navRouteLine=null}}
+function clearNavLine(){
+  if(navRouteLine){removeMapRouteLayer('navigation');navRouteLine=null}
+  activeNavGeometry=null;
+}
+
+function gpsArrowSvgHtml(angle){
+  return `<div class="gps-arrow-wrap" style="transform:rotate(${angle.toFixed(1)}deg)">
+    <svg viewBox="0 0 44 44" width="42" height="42" aria-hidden="true">
+      <defs>
+        <filter id="gpsArrowShadow" x="-25%" y="-20%" width="150%" height="160%">
+          <feDropShadow dx="0" dy="3.5" stdDeviation="2.4" flood-color="#0f172a" flood-opacity="0.45"/>
+        </filter>
+      </defs>
+      <g filter="url(#gpsArrowShadow)">
+        <path d="M22 4 L37 36 L22 29.5 L7 36 Z" fill="#ffffff" stroke="#ffffff" stroke-width="3.2" stroke-linejoin="round"/>
+        <path d="M22 6.2 L35 34.4 L22 28.4 Z" fill="#ea580c"/>
+        <path d="M22 6.2 L7 34.4 L22 28.4 Z" fill="#fb923c"/>
+        <path d="M22 6.2 L35 34.4 L22 28.4 L7 34.4 Z" fill="none" stroke="#fff7ed" stroke-width="0.9" stroke-linejoin="round"/>
+      </g>
+    </svg>
+  </div>`;
+}
+
 function updateGpsArrowOrientation(){
   if(!userMarker)return;
   const angle=mapHeadingUp?0:lastGpsHeading;
-  const html=`<div style="width:34px;height:34px;transform:rotate(${angle}deg);filter:drop-shadow(0 1px 3px #0008)"><svg viewBox="0 0 34 34" width="34" height="34"><path d="M17 2 L29 29 L17 23 L5 29 Z" fill="#f97316" stroke="white" stroke-width="3" stroke-linejoin="round"/></svg></div>`;
-  userMarker.setIcon(createMapIcon({html,iconSize:[34,34]}));
+  const wrap=userMarker._trackerElement?.querySelector('.gps-arrow-wrap');
+  if(wrap){
+    wrap.style.transform=`rotate(${angle.toFixed(1)}deg)`;
+  }else{
+    userMarker.setIcon(createMapIcon({html:gpsArrowSvgHtml(angle),iconSize:[42,42]}));
+  }
+}
+
+function segmentBearingDeg(a,b){
+  const toRad=v=>v*Math.PI/180,lat1=toRad(a.lat),lat2=toRad(b.lat);
+  const dLon=toRad(b.lon-a.lon);
+  const y=Math.sin(dLon)*Math.cos(lat2);
+  const x=Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLon);
+  return normalizeAngle(Math.atan2(y,x)*180/Math.PI);
+}
+
+function snapHeadingToRoad(here,rawHeading,maxSnapMeters=24){
+  const line=(Array.isArray(activeNavGeometry)&&activeNavGeometry.length>=2)?activeNavGeometry:routeGeometry;
+  if(!line||line.length<2)return rawHeading;
+  let bestDist=Infinity,bestSegBearing=null;
+  const lat0=here.lat*Math.PI/180,scaleX=111320*Math.cos(lat0),scaleY=111320;
+  for(let i=1;i<line.length;i++){
+    const a=line[i-1],b=line[i];
+    const ax=(a.lon-here.lon)*scaleX,ay=(a.lat-here.lat)*scaleY;
+    const bx=(b.lon-here.lon)*scaleX,by=(b.lat-here.lat)*scaleY;
+    const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;
+    if(l2<1)continue;
+    const t=Math.max(0,Math.min(1,(-(ax*dx+ay*dy))/l2));
+    const px=ax+t*dx,py=ay+t*dy,d=Math.hypot(px,py);
+    if(d<bestDist){
+      bestDist=d;
+      bestSegBearing=segmentBearingDeg(a,b);
+    }
+  }
+  if(bestSegBearing===null||bestDist>maxSnapMeters)return rawHeading;
+  if(rawHeading===null||!Number.isFinite(rawHeading))return bestSegBearing;
+  const diff=Math.abs(angleDifference(rawHeading,bestSegBearing));
+  return diff<=28?bestSegBearing:rawHeading;
 }
 
 function etaClock(durationMs,baseTime=Date.now()){
@@ -2273,23 +2342,19 @@ function updateGpsMap(here,speedMps=null,heading=null,accuracy=999){
   let candidateHeading=null;
   if(heading!==null&&heading!==undefined&&Number.isFinite(Number(heading))&&Number(heading)>=0&&speed>1.5){
     candidateHeading=Number(heading);
-  }else if(previousGpsPosition&&distanceM(previousGpsPosition,here)>12){
-    const toRad=v=>v*Math.PI/180,lat1=toRad(previousGpsPosition.lat),lat2=toRad(here.lat);
-    const dLon=toRad(here.lon-previousGpsPosition.lon);
-    const y=Math.sin(dLon)*Math.cos(lat2);
-    const x=Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLon);
-    candidateHeading=normalizeAngle(Math.atan2(y,x)*180/Math.PI);
+  }else if(previousGpsPosition&&distanceM(previousGpsPosition,here)>10){
+    candidateHeading=segmentBearingDeg(previousGpsPosition,here);
   }
-  if(candidateHeading!==null)smoothGpsHeading(candidateHeading);
+  const roadSnappedHeading=snapHeadingToRoad(here,candidateHeading);
+  if(roadSnappedHeading!==null)smoothGpsHeading(roadSnappedHeading);
   if(filteredGpsHeading!==null)lastGpsHeading=filteredGpsHeading;
 
   const arrowAngle=mapHeadingUp?0:lastGpsHeading;
-  const arrowHtml=`<div style="width:34px;height:34px;transform:rotate(${arrowAngle}deg);filter:drop-shadow(0 1px 3px #0008)"><svg viewBox="0 0 34 34" width="34" height="34"><path d="M17 2 L29 29 L17 23 L5 29 Z" fill="#f97316" stroke="white" stroke-width="3" stroke-linejoin="round"/></svg></div>`;
-  const arrowIcon=createMapIcon({html:arrowHtml,iconSize:[34,34]});
   if(!userMarker){
-    userMarker=createMapMarker([here.lat,here.lon],{icon:arrowIcon,zIndexOffset:1000,interactive:true,rotationAlignment:'viewport',pitchAlignment:'viewport'}).bindPopup('Your GPS location');
+    const arrowIcon=createMapIcon({html:gpsArrowSvgHtml(arrowAngle),iconSize:[42,42]});
+    userMarker=createMapMarker([here.lat,here.lon],{icon:arrowIcon,zIndexOffset:1000,interactive:true,rotationAlignment:'map',pitchAlignment:'map'}).bindPopup('Your GPS location');
   }else{
-    userMarker.setIcon(arrowIcon);
+    updateGpsArrowOrientation();
     userMarker.setZIndexOffset(1000);
   }
 
@@ -2362,6 +2427,29 @@ function formatDestinations(raw,maxItems=2){
   return list.slice(0,maxItems).join(', ');
 }
 
+const MANEUVER_SVGS={
+  straight:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>',
+  left:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 19v-6a3 3 0 0 0-3-3H6"/><path d="M10 6l-4 4 4 4"/></svg>',
+  right:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19v-6a3 3 0 0 1 3-3h8"/><path d="M14 6l4 4-4 4"/></svg>',
+  slightLeft:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 19v-5.5L8 6.5"/><path d="M8 12V6.5h5.5"/></svg>',
+  slightRight:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19v-5.5l7-7"/><path d="M16 12V6.5h-5.5"/></svg>',
+  uturn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 19V9a5 5 0 0 0-10 0v7"/><path d="M3 13l4 4 4-4"/></svg>',
+  roundabout:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 19v-2.5"/><path d="M12 7.5V4"/><path d="M9 6.5L12 3.5l3 3"/></svg>',
+  arrive:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.4-6-10a6 6 0 1 1 12 0c0 4.6-6 10-6 10z"/><circle cx="12" cy="11" r="2.2" fill="currentColor"/></svg>',
+  done:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>'
+};
+
+function maneuverIconKey(type,mod){
+  if(type==='arrive')return 'arrive';
+  if(type==='roundabout'||type==='rotary'||type==='roundabout turn')return 'roundabout';
+  if(mod==='uturn')return 'uturn';
+  if(mod==='slight left')return 'slightLeft';
+  if(mod==='slight right')return 'slightRight';
+  if(mod.includes('left'))return 'left';
+  if(mod.includes('right'))return 'right';
+  return 'straight';
+}
+
 function maneuverPresentation(step,approachMeters,followingStep,currentRoadStep){
   const m=step?.maneuver||{},type=m.type||'continue',mod=m.modifier||'';
   const turnNames={left:'Turn left',right:'Turn right','slight left':'Keep left','slight right':'Keep right','sharp left':'Sharp left','sharp right':'Sharp right','uturn':'Turn around when possible'};
@@ -2372,28 +2460,28 @@ function maneuverPresentation(step,approachMeters,followingStep,currentRoadStep)
   const destLimit=($('navCard')?.clientWidth||320)<280?1:2;
   const destination=formatDestinations(step?.destinations,destLimit);
   const nextRoad=[clean(followingStep?.ref),clean(followingStep?.name)].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ');
-  let label='Continue',symbol='↑',detail=roadText||clean(currentRoadStep?.name);
-  if(type==='arrive'){label='You are at the checkpoint';symbol='●';detail=''}
+  let label='Continue',iconKey='straight',detail=roadText||clean(currentRoadStep?.name);
+  if(type==='arrive'){label='You are at the checkpoint';iconKey='arrive';detail=''}
   else if(type==='roundabout'||type==='rotary'||type==='roundabout turn'){
     const exit=Number(m.exit);
     label=Number.isFinite(exit)&&exit>0?`Take the ${exit}${exit===1?'st':exit===2?'nd':exit===3?'rd':'th'} exit`:'Take the correct roundabout exit';
-    symbol='↻';detail=nextRoad?`Onto ${nextRoad}`:'';
+    iconKey='roundabout';detail=nextRoad?`Onto ${nextRoad}`:'';
   }else if(type==='off ramp'||type==='motorway exit'){
     const exitValue=clean(step?.exits)||clean(m.exit);
     label=exitValue?`Take exit ${exitValue}`:'Take the exit';
-    symbol=mod.includes('left')?'↰':'↱';
+    iconKey=mod.includes('left')?'slightLeft':'slightRight';
     detail=[destination?`Towards ${destination}`:'',shortRoad].filter(Boolean).join(' · ')||nextRoad;
   }else if(type==='turn'||type==='end of road'||type==='fork'||type==='merge'||type==='on ramp'||type==='ramp'){
     label=turnNames[mod]||(mod?`Continue ${mod}`:'Follow the road');
-    symbol=mod.includes('left')?'↰':mod.includes('right')?'↱':mod==='uturn'?'↶':'↑';
+    iconKey=maneuverIconKey(type,mod);
     if(type==='fork'&&destination)detail=`Towards ${destination}${shortRoad?' · '+shortRoad:''}`;
   }else if(type==='depart'||type==='new name'||type==='continue'){
-    label='Continue';symbol='↑';detail=roadText||detail;
+    label='Continue';iconKey='straight';detail=roadText||detail;
   }
   const distance=Number.isFinite(approachMeters)?approachMeters:null;
   let distanceLabel=distance===null?'Follow route':distance<1000?`In ${Math.max(0,Math.round(distance/10)*10)} m`:`In ${(distance/1000).toFixed(1)} km`;
   if(type==='arrive')distanceLabel='At checkpoint';
-  return {label,symbol,distanceLabel,detail};
+  return {label,iconKey,distanceLabel,detail};
 }
 
 function updateNavigation(here,force){
@@ -2403,14 +2491,14 @@ function updateNavigation(here,force){
     $('navDistance').textContent=activeRun?'Route completed':'Start a route for navigation';
     $('navInstruction').textContent='';
     applyNavTextScale();
-    $('navManeuverIcon').textContent='✓';
+    $('navManeuverIcon').innerHTML=MANEUVER_SVGS.done;
     $('navRoadDistance').textContent='';
     clearNavLine();
     return;
   }
   if(!here||!Number.isFinite(Number(here.lat))||!Number.isFinite(Number(here.lon))){
     $('navTitle').textContent=`Next: ${nextLabel(target)}`;
-    $('navManeuverIcon').textContent='↑';
+    $('navManeuverIcon').innerHTML=MANEUVER_SVGS.straight;
     $('navDistance').textContent='Waiting for GPS…';
     $('navInstruction').textContent='Continue along the route';
     applyNavTextScale();
@@ -2430,7 +2518,6 @@ function updateNavigation(here,force){
   navRequestKey=requestKey;navTargetKey=targetKey;navLastOrigin={lat:here.lat,lon:here.lon};lastNavFetch=now;
   const requestId=++navRequestId;
   if(targetChanged||!$('navInstruction').textContent){
-    activeRun.displayedManeuverKey=null;
     $('navInstruction').textContent='Calculating directions…';
     applyNavTextScale();
   }
@@ -2462,15 +2549,16 @@ function updateNavigation(here,force){
       if(announceNow){
         $('navDistance').textContent=maneuver.distanceLabel;
         $('navInstruction').textContent=maneuver.label+(maneuver.detail?' · '+maneuver.detail:'');
-        $('navManeuverIcon').textContent=maneuver.symbol;
+        $('navManeuverIcon').innerHTML=MANEUVER_SVGS[maneuver.iconKey]||MANEUVER_SVGS.straight;
       }else{
         const currentRoad=depart?.name||depart?.ref||'the current road';
         $('navDistance').textContent=maneuver.distanceLabel;
         $('navInstruction').textContent=`Continue on ${currentRoad}`;
-        $('navManeuverIcon').textContent='↑';
+        $('navManeuverIcon').innerHTML=MANEUVER_SVGS.straight;
       }
       applyNavTextScale();
       $('navRoadDistance').textContent=roadDistance+' to checkpoint by road';
+      activeNavGeometry=Array.isArray(route.geometry?.coordinates)?route.geometry.coordinates.map(c=>({lon:c[0],lat:c[1]})):null;
       navRouteLine=true;
       setMapRouteLayer('navigation',route.geometry,{color:'#a855f7',width:5,opacity:1});
     })
@@ -2493,7 +2581,6 @@ function resetRunMap(){
   map.stop();
   clearNavLine();
   navRequestId++;navRequestKey=null;navLastOrigin=null;navTargetKey=null;
-  if(activeRun)activeRun.displayedManeuverKey=null;
   if(userMarker){removeMapOverlay(userMarker);userMarker=null}
   lastGpsPosition=null;
   redrawMarkers();
@@ -2699,7 +2786,7 @@ $('startRun').onclick=async()=>{
   },1000);
   updateProgress();renderComparison();updateRunMarkers();updateRunEta();renderTimelineNodes();
   $('navTitle').textContent=`Next: ${nextLabel(seq[1])}`;
-  $('navManeuverIcon').textContent='↑';
+  $('navManeuverIcon').innerHTML=MANEUVER_SVGS.straight;
   $('navDistance').textContent='Waiting for GPS…';
   $('navInstruction').textContent='Directions will appear here.';
   applyNavTextScale();
@@ -2792,7 +2879,7 @@ function finishRun(autoCompleted=false){
   $('navDistance').textContent=d.startNav||'Start a route for navigation';
   $('navInstruction').textContent=d.roadNav||'Road navigation will appear here while running.';
   applyNavTextScale();
-  $('navManeuverIcon').textContent='↑';
+  $('navManeuverIcon').innerHTML=MANEUVER_SVGS.straight;
   $('navRoadDistance').textContent='';
   updateRunEta();saveData();renderStats();renderHistory();renderComparison();
 }
