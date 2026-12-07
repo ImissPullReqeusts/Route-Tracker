@@ -313,10 +313,17 @@ function setMapRouteLayer(kind,geometry,style={}){
   if(!map.isStyleLoaded()){map.once('idle',()=>setMapRouteLayer(kind,geometry,style));return;}
   try{
    const source=map.getSource(id);
-   if(source){source.setData(routeFeature(geometry));}
+   if(source){
+     source.setData(routeFeature(geometry));
+     if(map.getLayer(id)){
+      map.setPaintProperty(id,'line-color',style.color||'#9333ea');
+      map.setPaintProperty(id,'line-width',style.width||4);
+      map.setPaintProperty(id,'line-opacity',style.opacity??0.92);
+     }
+    }
    else{
     map.addSource(id,{type:'geojson',data:routeFeature(geometry)});
-    map.addLayer({id,type:'line',source:id,layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':style.color||'#2563eb','line-width':style.width||5,'line-opacity':style.opacity??0.88}});
+    map.addLayer({id,type:'line',source:id,layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':style.color||'#9333ea','line-width':style.width||4,'line-opacity':style.opacity??0.92}});
    }
   }catch(err){console.warn('MapLibre route layer error:',err);}
  };
@@ -333,9 +340,9 @@ function refreshRouteOverlaysForTheme(theme){
    if(map.getLayer(id)){
     try{
      map.setLayoutProperty(id,'visibility','visible');
-     map.setPaintProperty(id,'line-color',theme==='dark'?'#35c8ff':(item.style.color||'#2563eb'));
-     map.setPaintProperty(id,'line-width',theme==='dark'?8:(item.style.width||5));
-     map.setPaintProperty(id,'line-opacity',theme==='dark'?1:(item.style.opacity??0.88));
+     map.setPaintProperty(id,'line-color',item.style.color||'#9333ea');
+     map.setPaintProperty(id,'line-width',item.style.width||(kind==='navigation'?5:4));
+     map.setPaintProperty(id,'line-opacity',item.style.opacity??0.94);
      // Keep the active route above basemap details and 3D buildings.
      map.moveLayer(id);
     }catch(err){console.warn('Could not refresh route overlay:',err);}
@@ -475,7 +482,7 @@ window.renameGroup=i=>{if(activeRun)return alert('Route editing is locked during
 function redrawMarkers(){markers.forEach(removeMapOverlay);markers=[];points.forEach((p,i)=>{if(!p.lat||!p.lon)return;let color=p.type==='checkpoint'?'#1565c0':'#64748b';let icon=createMapIcon({html:`<div style="width:26px;height:26px;border-radius:50%;background:${color};border:3px solid white;box-shadow:0 1px 5px #0005;color:white;text-align:center;line-height:20px;font-weight:bold">${i+1}</div>`,iconSize:[26,26]});let m=createMapMarker([p.lat,p.lon],{icon}).bindPopup(`${i+1}. ${safe(pointShort(p))}<br>${p.type==='checkpoint'?'Timing checkpoint':'Minor checkpoint'}`);m.pointIndex=i;markers.push(m)})}
 async function geocode(q){let url='https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=1&q='+encodeURIComponent(q);let r=await fetch(url);if(!r.ok)throw new Error('Address lookup failed');let d=await r.json();if(!d.length)throw new Error('Address not found. Try a more specific address.');return d[0]}
 $('addPoint').onclick=async()=>{if(activeRun)return alert('Route editing is locked during an active run.');let q=$('address').value.trim();if(!q)return alert('Enter an address first.');$('addPoint').disabled=true;try{let result=await geocode(q);let a=result.address||{};let locality=a.village||a.hamlet||a.town||a.suburb||a.city_district||a.city||a.municipality||'';points.push({name:result.display_name,locality,lat:+result.lat,lon:+result.lon,type:$('pointType').value,radiusMeters:25,radiusCustomized:false});$('address').value='';refreshPoints();map.easeTo({center:[+result.lon,+result.lat],zoom:13,duration:450})}catch(e){alert(e.message)}finally{$('addPoint').disabled=false}};
-$('routeMap').onclick=async()=>{if(activeRun)return alert('Route editing is locked during an active run.');let valid=points.filter(p=>p.lat&&p.lon);if(valid.length<2)return alert('Add at least two mapped points.');$('routeMap').disabled=true;try{let coords=valid.map(p=>`${p.lon},${p.lat}`).join(';');let r=await fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`);let d=await r.json();if(d.code!=='Ok')throw new Error(d.message||'Routing failed');removeMapRouteLayer('planned');routeLine=true;setMapRouteLayer('planned',d.routes[0].geometry,{color:'#2563eb',width:5,opacity:.88});const bounds=routeBounds(d.routes[0].geometry);if(!bounds.isEmpty())map.fitBounds(bounds,{padding:28,duration:600});alert(`Road route drawn. Estimated driving time: ${fmt(d.routes[0].duration*1000)}. Estimated distance: ${(d.routes[0].distance/1000).toFixed(1)} km.`)}catch(e){alert('Could not calculate route: '+e.message)}finally{$('routeMap').disabled=false}};
+$('routeMap').onclick=async()=>{if(activeRun)return alert('Route editing is locked during an active run.');let valid=points.filter(p=>p.lat&&p.lon);if(valid.length<2)return alert('Add at least two mapped points.');$('routeMap').disabled=true;try{let coords=valid.map(p=>`${p.lon},${p.lat}`).join(';');let r=await fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`);let d=await r.json();if(d.code!=='Ok')throw new Error(d.message||'Routing failed');removeMapRouteLayer('planned');routeLine=true;setMapRouteLayer('planned',d.routes[0].geometry,{color:'#9333ea',width:4,opacity:.94});const bounds=routeBounds(d.routes[0].geometry);if(!bounds.isEmpty())map.fitBounds(bounds,{padding:28,duration:600});alert(`Road route drawn. Estimated driving time: ${fmt(d.routes[0].duration*1000)}. Estimated distance: ${(d.routes[0].distance/1000).toFixed(1)} km.`)}catch(e){alert('Could not calculate route: '+e.message)}finally{$('routeMap').disabled=false}};
 $('clearPoints').onclick=()=>{if(activeRun)return alert('Route editing is locked during an active run.');if(confirm('Remove all points from the current route?')){points=[];if(routeLine){removeMapRouteLayer('planned');routeLine=null}refreshPoints()}};
 $('routeName').addEventListener('input',()=>{if(activeRun){$('routeName').value=activeRun.routeName;return}renderComparison()});$('savedRoutes').addEventListener('change',()=>{if(activeRun){$('savedRoutes').value=activeRun.routeName;return}const n=$('savedRoutes').value;if(n)$('routeName').value=n;renderComparison()});
 $('saveRoute').onclick=()=>{if(activeRun)return alert('Route editing is locked during an active run.');let n=$('routeName').value.trim();if(!n)return alert('Give this route a name.');routes[n]=points.map(p=>({...p}));refreshRouteSelect();$('savedRoutes').value=n;saveData();alert('Route saved on this device.')};
@@ -784,22 +791,35 @@ function updateGpsMap(here,speedMps=null,heading=null,accuracy=999){
 }
 
 function updateRunMarkers(){if(!activeRun)return;const seq=activeRun.sequence,completed=new Set();seq.slice(0,activeRun.nextCp).forEach(it=>{if(it.type==='area')it.members.forEach(m=>completed.add(m.index));else completed.add(it.index)});const target=seq[activeRun.nextCp];markers.forEach(m=>{const i=m.pointIndex;const color=completed.has(i)?'#16a34a':(target&&target.index===i?'#2563eb':'#9ca3af');const icon=createMapIcon({html:`<div style="width:26px;height:26px;border-radius:50%;background:${color};border:3px solid white;box-shadow:0 1px 5px #0005;color:white;text-align:center;line-height:20px;font-weight:bold">${i+1}</div>`,iconSize:[26,26]});m.setIcon(icon)});updateStopStatuses()}
-function maneuverPresentation(step,approachMeters){
- const m=step?.maneuver||{},type=m.type||'continue',mod=m.modifier||'';
- const turnNames={left:'Turn left',right:'Turn right','slight left':'Keep left','slight right':'Keep right','sharp left':'Sharp left','sharp right':'Sharp right','uturn':'Turn around when possible'};
- let label='Continue',symbol='↑';
- if(type==='arrive'){label='You are at the checkpoint';symbol='●'}
- else if(type==='roundabout'||type==='rotary'||type==='roundabout turn'){
-  const exit=Number(m.exit);label=Number.isFinite(exit)&&exit>0?`Take ${exit}${exit===1?'st':exit===2?'nd':exit===3?'rd':'th'} exit`:'Enter the roundabout';symbol='↻';
- }else if(type==='turn'||type==='end of road'||type==='fork'||type==='merge'||type==='on ramp'||type==='off ramp'||type==='ramp'){
-  label=turnNames[mod]|| (mod?`Continue ${mod}`:'Follow the road');
-  symbol=mod.includes('left')?'↰':mod.includes('right')?'↱':mod==='uturn'?'↶':'↑';
- }else if(type==='depart'){label='Continue';symbol='↑'}
- else if(type==='new name'||type==='continue'){label='Continue';symbol='↑'}
- const distance=Number.isFinite(approachMeters)?approachMeters:null;
- let distanceLabel=distance===null?'Follow route':distance<1000?`In ${Math.max(0,Math.round(distance/10)*10)} m`:`In ${(distance/1000).toFixed(1)} km`;
- if(type==='arrive'){distanceLabel='At checkpoint';}
- return {label,symbol,distanceLabel};
+function maneuverPresentation(step,approachMeters,followingStep,currentRoadStep){
+  const m=step?.maneuver||{},type=m.type||'continue',mod=m.modifier||'';
+  const turnNames={left:'Turn left',right:'Turn right','slight left':'Keep left','slight right':'Keep right','sharp left':'Sharp left','sharp right':'Sharp right','uturn':'Turn around when possible'};
+  const clean=v=>String(v||'').trim();
+  const roadBits=[clean(step?.ref),clean(step?.name)].filter((v,i,a)=>v&&a.indexOf(v)===i);
+  const roadText=roadBits.join(' · ');
+  const destination=clean(step?.destinations);
+  const nextRoad=[clean(followingStep?.ref),clean(followingStep?.name)].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ');
+  let label='Continue',symbol='↑',detail=roadText||clean(currentRoadStep?.name);
+  if(type==='arrive'){label='You are at the checkpoint';symbol='●';detail=''}
+  else if(type==='roundabout'||type==='rotary'||type==='roundabout turn'){
+   const exit=Number(m.exit);
+   label=Number.isFinite(exit)&&exit>0?`Take the ${exit}${exit===1?'st':exit===2?'nd':exit===3?'rd':'th'} exit`:'Take the correct roundabout exit';
+   symbol='↻';detail=nextRoad?`Onto ${nextRoad}`:'';
+  }else if(type==='off ramp'||type==='motorway exit'){
+   const exitValue=clean(step?.exits)||clean(m.exit);
+   label=exitValue?`Take exit ${exitValue}`:'Take the exit';
+   symbol=mod.includes('left')?'↰':'↱';
+   detail=[destination?`Towards ${destination}`:'',roadText].filter(Boolean).join(' · ')||nextRoad;
+  }else if(type==='turn'||type==='end of road'||type==='fork'||type==='merge'||type==='on ramp'||type==='ramp'){
+   label=turnNames[mod]||(mod?`Continue ${mod}`:'Follow the road');
+   symbol=mod.includes('left')?'↰':mod.includes('right')?'↱':mod==='uturn'?'↶':'↑';
+   if(type==='fork'&&destination)detail=`Towards ${destination}${roadText?' · '+roadText:''}`;
+  }else if(type==='depart'){label='Continue';symbol='↑';detail=roadText||detail}
+  else if(type==='new name'||type==='continue'){label='Continue';symbol='↑';detail=roadText||detail}
+  const distance=Number.isFinite(approachMeters)?approachMeters:null;
+  let distanceLabel=distance===null?'Follow route':distance<1000?`In ${Math.max(0,Math.round(distance/10)*10)} m`:`In ${(distance/1000).toFixed(1)} km`;
+  if(type==='arrive')distanceLabel='At checkpoint';
+  return {label,symbol,distanceLabel,detail};
 }
 function updateNavigation(here,force){
  const target=targetForActive();
@@ -812,15 +832,18 @@ function updateNavigation(here,force){
  const targetChanged=targetKey!==navTargetKey;
  // The visible distance is always the OSRM driving distance, never straight-line GPS distance.
  if(targetChanged||!$('navRoadDistance').textContent)$('navDistance').textContent='Calculating…';
- // Re-route after meaningful movement, at least every 15 seconds while moving.
- // A 5-second minimum prevents excessive requests from noisy GPS updates.
- if(!force&&!targetChanged&&moved<35&&now-lastNavFetch<15000)return;
- if(!force&&!targetChanged&&now-lastNavFetch<5000)return;
+ // Keep navigation stable: refresh only after meaningful movement or a longer interval.
+ // GPS callbacks can arrive frequently, but they should not cause the instruction to flicker.
+ if(!force&&!targetChanged&&moved<60&&now-lastNavFetch<20000)return;
+ if(!force&&!targetChanged&&now-lastNavFetch<12000)return;
  const requestKey=`${targetKey}:${Math.round(here.lat*10000)}:${Math.round(here.lon*10000)}`;
  if(navRequestKey===requestKey&&!force)return;
  navRequestKey=requestKey;navTargetKey=targetKey;navLastOrigin={lat:here.lat,lon:here.lon};lastNavFetch=now;
  const requestId=++navRequestId;
- $('navInstruction').textContent='Finding next manoeuvre…';
+ if(targetChanged||!$('navInstruction').textContent){
+  activeRun.displayedManeuverKey=null;
+  $('navInstruction').textContent='Calculating directions…';
+ }
  const coords=`${here.lon},${here.lat};${target.lon},${target.lat}`;
  // Snap the GPS fix to a nearby road, but use the direction of travel as an
  // additional clue. This helps avoid snapping to a nearby exit or parallel road
@@ -834,25 +857,40 @@ function updateNavigation(here,force){
    if(requestId!==navRequestId||!activeRun||activeRun.nextCp!==Number(requestKey.split(':')[0]))return;
    if(d.code!=='Ok'||!d.routes?.[0]){$('navInstruction').textContent='Checking your road direction…';return;}
    const route=d.routes[0],steps=route.legs?.[0]?.steps||[];
-   const depart=steps.find(x=>x.maneuver?.type==='depart')||steps[0];
-   const nextStep=steps.find(x=>x.maneuver?.type!=='depart')||depart;
+   const departIndex=steps.findIndex(x=>x.maneuver?.type==='depart');
+   const depart=departIndex>=0?steps[departIndex]:steps[0];
+   const nextStepIndex=steps.findIndex((x,i)=>i>(departIndex>=0?departIndex:-1)&&x.maneuver?.type!=='depart');
+   const nextStep=nextStepIndex>=0?steps[nextStepIndex]:depart;
+   const followingStep=nextStepIndex>=0?steps[nextStepIndex+1]:null;
    // OSRM's depart step distance is the approach distance to the first manoeuvre.
    const approach=nextStep===depart?(Number(route.distance)||0):(Number(depart?.distance)||0);
-   const maneuver=maneuverPresentation(nextStep,approach);
+   const maneuver=maneuverPresentation(nextStep,approach,followingStep,depart);
    const roadMeters=Number(route.distance)||0;
    activeRun.liveToNextMeters=roadMeters;activeRun.liveToNextAt=Date.now();updateProgress();
    const roadDistance=roadMeters>=1000?(roadMeters/1000).toFixed(1)+' km':Math.round(roadMeters)+' m';
-   $('navDistance').textContent=maneuver.distanceLabel;
-   $('navInstruction').textContent=maneuver.label+(nextStep?.name&&maneuver.label!=='You are at the checkpoint'?' · '+nextStep.name:'');
-   $('navManeuverIcon').textContent=maneuver.symbol;
+
+   // Announce a turn only when it is close enough to act on.
+   const speedMps=Number(lastGpsSpeed)||0;
+   const announceWithin=speedMps>=22?1000:(speedMps>=10?500:250);
+   const announceNow=nextStep?.maneuver?.type==='arrive'||approach<=announceWithin;
+   if(announceNow){
+    $('navDistance').textContent=maneuver.distanceLabel;
+    $('navInstruction').textContent=maneuver.label+(maneuver.detail?' · '+maneuver.detail:'');
+    $('navManeuverIcon').textContent=maneuver.symbol;
+   }else{
+    const currentRoad=depart?.name||depart?.ref||'the current road';
+    $('navDistance').textContent=maneuver.distanceLabel;
+    $('navInstruction').textContent=`Continue on ${currentRoad}`;
+    $('navManeuverIcon').textContent='↑';
+   }
    $('navRoadDistance').textContent=roadDistance+' to checkpoint by road';
-   navRouteLine=true;setMapRouteLayer('navigation',route.geometry,{color:'#2563eb',width:7,opacity:0.96});
+   navRouteLine=true;setMapRouteLayer('navigation',route.geometry,{color:'#a855f7',width:5,opacity:1});
   })
-  .catch(err=>{console.warn('Navigation route request failed:',err);if(requestId===navRequestId){if($('navDistance').textContent==='Calculating…')$('navDistance').textContent='Directions unavailable';if($('navInstruction').textContent==='Finding next manoeuvre…')$('navInstruction').textContent='Follow the highlighted route';}});
+  .catch(err=>{console.warn('Navigation route request failed:',err);if(requestId===navRequestId){if($('navDistance').textContent==='Calculating…')$('navDistance').textContent='Directions unavailable';if($('navInstruction').textContent==='Calculating directions…')$('navInstruction').textContent='Follow the highlighted route';}});
 }
 
 function lockRouteEditor(locked){['routeName','saveRoute','savedRoutes','loadRoute','deleteRoute','address','pointType','addPoint','routeMap','clearPoints','groupSelected','ungroupSelected'].forEach(id=>$(id).disabled=locked);document.querySelectorAll('#stops button').forEach(b=>b.disabled=locked);$('editLockNote').textContent=locked?'Route editing is locked until you finish this run.':'Add addresses in route order. Public geocoding/routing services have usage limits; please avoid bulk searches.'}
-function resetRunMap(){if(gpsMarkerAnimationFrame!==null){cancelAnimationFrame(gpsMarkerAnimationFrame);gpsMarkerAnimationFrame=null}map.stop();clearNavLine();navRequestId++;navRequestKey=null;navLastOrigin=null;navTargetKey=null;if(userMarker){removeMapOverlay(userMarker);userMarker=null}lastGpsPosition=null;redrawMarkers();document.querySelectorAll('#stops .stop').forEach(el=>el.classList.remove('completed','current'));document.querySelectorAll('#stops .groupbox').forEach(el=>el.classList.remove('area-completed','area-current'))}
+function resetRunMap(){if(gpsMarkerAnimationFrame!==null){cancelAnimationFrame(gpsMarkerAnimationFrame);gpsMarkerAnimationFrame=null}map.stop();clearNavLine();navRequestId++;navRequestKey=null;navLastOrigin=null;navTargetKey=null;if(activeRun)activeRun.displayedManeuverKey=null;if(userMarker){removeMapOverlay(userMarker);userMarker=null}lastGpsPosition=null;redrawMarkers();document.querySelectorAll('#stops .stop').forEach(el=>el.classList.remove('completed','current'));document.querySelectorAll('#stops .groupbox').forEach(el=>el.classList.remove('area-completed','area-current'))}
 
 function startGps(){if(!navigator.geolocation){$('status').textContent='GPS unavailable; use manual buttons.';return}if(gpsWatch!==null)navigator.geolocation.clearWatch(gpsWatch);gpsWatch=navigator.geolocation.watchPosition(pos=>{if(!activeRun||activeRun.pausedAt)return;let item=activeRun.sequence[activeRun.nextCp];if(!item)return;let here={lat:pos.coords.latitude,lon:pos.coords.longitude},radius=Number(item.radiusMeters)||25;const now=Date.now(),accuracy=Number(pos.coords.accuracy)||999;if(accuracy>80){$('status').textContent=`GPS accuracy is too low (${Math.round(accuracy)} m). Waiting for a better fix…`;return;}const projection=projectGpsToRoute(here);let candidateKm=projection.km,offRoute=(routeGeometry?projection.distance>120:false)||accuracy>80;
  // Navigation always starts from the device's current GPS position. It is not restricted to the planned route or its start.
