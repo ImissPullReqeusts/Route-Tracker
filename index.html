@@ -180,6 +180,8 @@ body[data-theme="dark"] #navManeuverIcon{background:#1e4770;color:#7dd3fc}
 #navManeuverText{min-width:0;flex:1}
 #navDistance{font-size:1.35rem;font-weight:850;line-height:1.15;margin:0 0 4px;font-variant-numeric:tabular-nums}
 #navInstruction{font-size:.94rem;font-weight:700;color:var(--text);min-height:1.2em;overflow-wrap:break-word}
+#navInstruction.is-compact{font-size:.85rem}
+#navInstruction.is-very-compact{font-size:.78rem}
 #navRoadDistance{font-size:.8rem;color:var(--text-subtle);margin-top:7px}
 
 #runEta{
@@ -614,16 +616,59 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
     bottom:58px;
     left:auto;
     top:auto;
-    width:clamp(240px,44vw,400px);
+    width:clamp(230px,42vw,390px);
     margin:0;
-    padding:10px 12px;
+    padding:9px 12px 10px;
   }
-  body.landscape-running #navTitle{font-size:13px;line-height:1.25;color:var(--landscape-panel-muted);margin-bottom:6px;padding-right:26px}
-  body.landscape-running #navManeuver{gap:10px;align-items:center}
-  body.landscape-running #navManeuverIcon{width:48px;height:48px;flex-basis:48px;font-size:1.75rem}
-  body.landscape-running #navDistance{font-size:clamp(20px,3vw,28px);line-height:1.15;margin:0 0 4px}
-  body.landscape-running #navInstruction{font-size:clamp(14px,1.9vw,18px);line-height:1.28;min-height:0;overflow-wrap:break-word}
-  body.landscape-running #navRoadDistance{font-size:12.5px;line-height:1.25;color:var(--landscape-panel-muted);margin-top:5px}
+  body.landscape-running #navTitle{
+    font-size:clamp(11.5px,3.6cqi,13.5px);
+    line-height:1.2;
+    color:var(--landscape-panel-muted);
+    margin-bottom:5px;
+    padding-right:28px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  body.landscape-running #navManeuver{
+    gap:clamp(8px,3cqi,12px);
+    align-items:flex-start;
+  }
+  body.landscape-running #navManeuverIcon{
+    width:clamp(40px,15cqi,56px);
+    height:clamp(40px,15cqi,56px);
+    flex:0 0 clamp(40px,15cqi,56px);
+    font-size:clamp(1.35rem,6.5cqi,1.9rem);
+  }
+  body.landscape-running #navDistance{
+    font-size:clamp(18px,7.2cqi,28px);
+    line-height:1.1;
+    margin:0 0 3px;
+  }
+  body.landscape-running #navInstruction{
+    font-size:clamp(13px,4.6cqi,17px);
+    line-height:1.24;
+    min-height:0;
+    overflow-wrap:break-word;
+    display:-webkit-box;
+    -webkit-line-clamp:2;
+    -webkit-box-orient:vertical;
+    overflow:hidden;
+  }
+  body.landscape-running #navInstruction.is-compact{
+    font-size:clamp(12px,4cqi,15px);
+  }
+  body.landscape-running #navInstruction.is-very-compact{
+    font-size:clamp(11px,3.6cqi,13.5px);
+    -webkit-line-clamp:3;
+  }
+  body.landscape-running #navRoadDistance{
+    font-size:clamp(11px,3.5cqi,12.5px);
+    line-height:1.25;
+    color:var(--landscape-panel-muted);
+    margin-top:6px;
+    padding-right:26px;
+  }
 
   body.landscape-running #runEta{
     grid-template-columns:repeat(3,minmax(0,1fr));
@@ -1016,6 +1061,14 @@ function setFinishButtonLabel(){
   btn.innerHTML=`<span class="btn-label-full">${safe(d.finish||'Finish route')}</span><span class="btn-label-short">${safe(d.finishShort||'Stop')}</span>`;
 }
 
+function applyNavTextScale(){
+  const el=$('navInstruction');
+  if(!el)return;
+  const len=el.textContent.trim().length;
+  el.classList.toggle('is-compact',len>34&&len<=58);
+  el.classList.toggle('is-very-compact',len>58);
+}
+
 function applyLanguage(){
   const lang=currentLanguage(),d=dict();
   localStorage.setItem('rct_language',lang);
@@ -1032,6 +1085,7 @@ function applyLanguage(){
   document.querySelectorAll('h2[data-i18n]').forEach(h=>{const k=h.dataset.i18n;if(d[k])h.textContent=d[k]});
   if(!activeRun){
     set('navTitle','nextCp');set('navDistance','startNav');set('navInstruction','roadNav');
+    applyNavTextScale();
     set('status','noRun');set('progressText','noRoute');set('checkpoint','arrive');set('pauseRun','pause');
   }else{
     $('pauseRun').textContent=activeRun.pausedAt?(d.resume||'Resume'):(d.pause||'Pause');
@@ -2274,13 +2328,23 @@ function updateRunMarkers(){
   updateStopStatuses();
 }
 
+function formatDestinations(raw,maxItems=2){
+  const list=String(raw||'')
+    .split(/[,;/]+/)
+    .map(s=>s.trim())
+    .filter((v,i,a)=>v&&a.indexOf(v)===i);
+  return list.slice(0,maxItems).join(', ');
+}
+
 function maneuverPresentation(step,approachMeters,followingStep,currentRoadStep){
   const m=step?.maneuver||{},type=m.type||'continue',mod=m.modifier||'';
   const turnNames={left:'Turn left',right:'Turn right','slight left':'Keep left','slight right':'Keep right','sharp left':'Sharp left','sharp right':'Sharp right','uturn':'Turn around when possible'};
   const clean=v=>String(v||'').trim();
   const roadBits=[clean(step?.ref),clean(step?.name)].filter((v,i,a)=>v&&a.indexOf(v)===i);
   const roadText=roadBits.join(' · ');
-  const destination=clean(step?.destinations);
+  const shortRoad=clean(step?.ref)||clean(step?.name);
+  const destLimit=($('navCard')?.clientWidth||320)<280?1:2;
+  const destination=formatDestinations(step?.destinations,destLimit);
   const nextRoad=[clean(followingStep?.ref),clean(followingStep?.name)].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ');
   let label='Continue',symbol='↑',detail=roadText||clean(currentRoadStep?.name);
   if(type==='arrive'){label='You are at the checkpoint';symbol='●';detail=''}
@@ -2292,11 +2356,11 @@ function maneuverPresentation(step,approachMeters,followingStep,currentRoadStep)
     const exitValue=clean(step?.exits)||clean(m.exit);
     label=exitValue?`Take exit ${exitValue}`:'Take the exit';
     symbol=mod.includes('left')?'↰':'↱';
-    detail=[destination?`Towards ${destination}`:'',roadText].filter(Boolean).join(' · ')||nextRoad;
+    detail=[destination?`Towards ${destination}`:'',shortRoad].filter(Boolean).join(' · ')||nextRoad;
   }else if(type==='turn'||type==='end of road'||type==='fork'||type==='merge'||type==='on ramp'||type==='ramp'){
     label=turnNames[mod]||(mod?`Continue ${mod}`:'Follow the road');
     symbol=mod.includes('left')?'↰':mod.includes('right')?'↱':mod==='uturn'?'↶':'↑';
-    if(type==='fork'&&destination)detail=`Towards ${destination}${roadText?' · '+roadText:''}`;
+    if(type==='fork'&&destination)detail=`Towards ${destination}${shortRoad?' · '+shortRoad:''}`;
   }else if(type==='depart'||type==='new name'||type==='continue'){
     label='Continue';symbol='↑';detail=roadText||detail;
   }
@@ -2312,6 +2376,7 @@ function updateNavigation(here,force){
     $('navTitle').textContent=activeRun?'Route completed':'Next checkpoint: —';
     $('navDistance').textContent=activeRun?'Route completed':'Start a route for navigation';
     $('navInstruction').textContent='';
+    applyNavTextScale();
     $('navManeuverIcon').textContent='✓';
     $('navRoadDistance').textContent='';
     clearNavLine();
@@ -2322,6 +2387,7 @@ function updateNavigation(here,force){
     $('navManeuverIcon').textContent='↑';
     $('navDistance').textContent='Waiting for GPS…';
     $('navInstruction').textContent='Continue along the route';
+    applyNavTextScale();
     $('navRoadDistance').textContent='';
     return;
   }
@@ -2340,6 +2406,7 @@ function updateNavigation(here,force){
   if(targetChanged||!$('navInstruction').textContent){
     activeRun.displayedManeuverKey=null;
     $('navInstruction').textContent='Calculating directions…';
+    applyNavTextScale();
   }
   const coords=`${here.lon},${here.lat};${target.lon},${target.lat}`;
   const snapRadius=Math.round(Math.max(45,Math.min(100,lastGpsAccuracy*2)));
@@ -2349,7 +2416,7 @@ function updateNavigation(here,force){
     .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
     .then(d=>{
       if(requestId!==navRequestId||!activeRun||activeRun.nextCp!==Number(requestKey.split(':')[0]))return;
-      if(d.code!=='Ok'||!d.routes?.[0]){$('navInstruction').textContent='Checking your road direction…';return}
+      if(d.code!=='Ok'||!d.routes?.[0]){$('navInstruction').textContent='Checking your road direction…';applyNavTextScale();return}
       const route=d.routes[0],steps=route.legs?.[0]?.steps||[];
       const departIndex=steps.findIndex(x=>x.maneuver?.type==='depart');
       const depart=departIndex>=0?steps[departIndex]:steps[0];
@@ -2376,6 +2443,7 @@ function updateNavigation(here,force){
         $('navInstruction').textContent=`Continue on ${currentRoad}`;
         $('navManeuverIcon').textContent='↑';
       }
+      applyNavTextScale();
       $('navRoadDistance').textContent=roadDistance+' to checkpoint by road';
       navRouteLine=true;
       setMapRouteLayer('navigation',route.geometry,{color:'#a855f7',width:5,opacity:1});
@@ -2384,7 +2452,7 @@ function updateNavigation(here,force){
       console.warn('Navigation route request failed:',err);
       if(requestId===navRequestId){
         if($('navDistance').textContent==='Calculating…')$('navDistance').textContent='Directions unavailable';
-        if($('navInstruction').textContent==='Calculating directions…')$('navInstruction').textContent='Follow the highlighted route';
+        if($('navInstruction').textContent==='Calculating directions…'){$('navInstruction').textContent='Follow the highlighted route';applyNavTextScale()}
       }
     });
 }
@@ -2608,6 +2676,7 @@ $('startRun').onclick=async()=>{
   $('navManeuverIcon').textContent='↑';
   $('navDistance').textContent='Waiting for GPS…';
   $('navInstruction').textContent='Directions will appear here.';
+  applyNavTextScale();
   $('navRoadDistance').textContent='';
   requestScreenWakeLock();
   startGps();
@@ -2696,6 +2765,7 @@ function finishRun(autoCompleted=false){
   $('navTitle').textContent=d.nextCp||'Next checkpoint: —';
   $('navDistance').textContent=d.startNav||'Start a route for navigation';
   $('navInstruction').textContent=d.roadNav||'Road navigation will appear here while running.';
+  applyNavTextScale();
   $('navManeuverIcon').textContent='↑';
   $('navRoadDistance').textContent='';
   updateRunEta();saveData();renderStats();renderHistory();renderComparison();
