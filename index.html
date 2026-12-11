@@ -152,6 +152,22 @@ body[data-theme="dark"] .maplibregl-ctrl-group .maplibregl-ctrl-icon{filter:inve
 body[data-theme="dark"] .maplibregl-ctrl-3d button{color:#f9fafb!important}
 .maplibregl-ctrl-3d button[aria-pressed="true"]{background:#dbeafe!important;color:#1d4ed8!important}
 body[data-theme="dark"] .maplibregl-ctrl-3d button[aria-pressed="true"]{background:#1e3a5f!important;color:#bfdbfe!important}
+/* Compact horizontal map toolbar: zoom, orientation, 3D and theme stay together. */
+.maplibregl-ctrl-top-right .maplibregl-ctrl-group.route-map-toolbar{
+  display:flex!important;flex-direction:row!important;align-items:stretch;
+  border-radius:11px!important;overflow:hidden;gap:0;
+}
+.route-map-toolbar button{
+  display:grid!important;place-items:center;width:39px!important;height:39px!important;
+  min-height:39px!important;padding:0!important;border:0!important;border-right:1px solid #cbd5e1!important;
+  border-radius:0!important;background:#fff!important;color:#1f2937!important;
+  font:700 19px/1 system-ui,sans-serif!important;box-shadow:none!important;
+}
+.route-map-toolbar button:last-child{border-right:0!important}
+.route-map-toolbar button[aria-pressed="true"]{background:#dbeafe!important;color:#1d4ed8!important}
+body[data-theme="dark"] .route-map-toolbar button{background:#1f2937!important;color:#f9fafb!important;border-color:#475569!important}
+body[data-theme="dark"] .route-map-toolbar button[aria-pressed="true"]{background:#1e3a5f!important;color:#bfdbfe!important}
+.route-map-toolbar button:active{filter:brightness(.9)}
 
 #navCard{
   container-type:inline-size;
@@ -547,22 +563,8 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
   }
   body.landscape-running .run-timer-main h2{font-size:14px;line-height:1.2;margin:0}
   body.landscape-running #timer{font-size:clamp(24px,3.2vw,34px);line-height:1.12;margin-top:3px}
-  body.landscape-running .landscape-theme-toggle{
-    display:grid;
-    place-items:center;
-    pointer-events:auto;
-    width:34px;
-    height:34px;
-    min-height:34px;
-    padding:0;
-    border:1px solid var(--landscape-panel-border);
-    border-radius:9px;
-    background:rgba(128,128,128,0.14);
-    color:inherit;
-    font-size:17px;
-    flex:0 0 34px;
-    margin-right:28px;
-  }
+  body.landscape-running .landscape-theme-toggle{display:none!important}
+
   body.landscape-running #status{
     font-size:12px;
     line-height:1.25;
@@ -629,6 +631,7 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
   body.landscape-running #etaPaceStandalone{font-size:clamp(17px,1.9vw,23px)}
   body.landscape-running #runEta{display:none!important}
 
+  body.landscape-running #navCard #navTitle{display:none!important}
   body.landscape-running #navCard{
     position:absolute;
     z-index:6;
@@ -640,7 +643,7 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
     margin:0;
     padding:9px 12px 10px;
   }
-  body.landscape-running #navTitle{
+  body.landscape-running #navTitleLandscape{
     font-size:clamp(11.5px,3.6cqi,13.5px);
     line-height:1.2;
     color:var(--landscape-panel-muted);
@@ -705,44 +708,53 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
   body.landscape-running #routeMap,
   body.landscape-running #clearPoints,
   body.landscape-running .map-panel>p{display:none}
-  body.landscape-running .maplibregl-ctrl-group button{width:40px!important;height:40px!important}
+  body.landscape-running .route-map-toolbar button{width:42px!important;height:42px!important;min-height:42px!important}
+  body.landscape-running .maplibregl-ctrl-top-right{top:8px;right:8px}
   body.landscape-running .maplibregl-ctrl-bottom-left,
   body.landscape-running .maplibregl-ctrl-bottom-right{bottom:54px}
 
   body.landscape-running .panel-custom-tools{display:flex;position:absolute;z-index:8;top:5px;right:5px;pointer-events:none}
+  body.landscape-running .panel-custom-tools{top:2px;right:2px}
   body.landscape-running .panel-lock{
     pointer-events:auto;
     display:grid;
     place-items:center;
-    width:27px;
-    height:27px;
-    min-height:27px;
+    width:17px;
+    height:17px;
+    min-height:17px;
     padding:0;
-    border:1px solid var(--landscape-panel-border);
-    border-radius:8px;
-    background:rgba(23,43,69,0.85);
-    color:#fff;
-    font-size:13px;
+    border:0;
+    border-radius:5px;
+    background:rgba(23,43,69,0.32);
+    color:rgba(255,255,255,0.78);
+    font-size:9px;
     line-height:1;
-    box-shadow:0 1px 5px rgba(0,0,0,0.3);
+    box-shadow:none;
+    opacity:.62;
   }
+  body.landscape-running .panel-floating.is-unlocked .panel-lock{
+    width:20px;height:20px;min-height:20px;font-size:11px;
+    background:rgba(23,43,69,0.9);opacity:1;
+  }
+  body.landscape-running .floating-info-panel .info-panel-label,
+  body.landscape-running #navTitleLandscape{padding-right:18px}
   body.landscape-running .panel-resize-handle{
     position:absolute;
     right:3px;
     bottom:3px;
-    width:23px;
-    height:23px;
+    width:18px;
+    height:18px;
     display:none;
     align-items:center;
     justify-content:center;
     color:inherit;
     background:rgba(128,128,128,0.2);
     border:1px solid var(--landscape-panel-border);
-    border-radius:6px;
+    border-radius:5px;
     cursor:nwse-resize;
     touch-action:none;
     user-select:none;
-    font-size:14px;
+    font-size:11px;
     line-height:1;
     z-index:9;
   }
@@ -754,8 +766,12 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
 
 /* Independent navigation information panels (portrait remains in the existing layout). */
 .floating-info-panel{display:contents}
+body:not(.landscape-running) .floating-info-panel{display:none!important}
+body:not(.landscape-running) .panel-custom-tools,
+body:not(.landscape-running) .panel-resize-handle{display:none!important}
+#navTitleLandscape{font-size:clamp(9px,5.2cqi,18px);font-weight:800;line-height:1.18;overflow-wrap:anywhere}
+
 .info-panel-label{font-size:10px;font-weight:800;letter-spacing:.045em;color:var(--text-subtle);margin-bottom:4px}
-#navTitle{font-size:clamp(14px,1.35vw,19px);font-weight:800;line-height:1.2;overflow-wrap:anywhere}
 #nextCheckpointKm,#navRemainingStandalone,#etaFinishStandalone,#etaPaceStandalone{font-size:clamp(18px,2vw,25px);font-weight:850;line-height:1.15;font-variant-numeric:tabular-nums}
 
 /* In landscape, each floating panel becomes its own sizing container. Text follows
@@ -767,7 +783,7 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
     font-size:clamp(7px,7.2cqi,10px);line-height:1.15;letter-spacing:.025em;
     overflow-wrap:anywhere;
   }
-  body.landscape-running #navTitle{
+  body.landscape-running #navTitleLandscape{
     font-size:clamp(9px,5.2cqi,18px);line-height:1.18;
     white-space:normal;overflow:visible;text-overflow:clip;
     padding-right:25px;overflow-wrap:anywhere;
@@ -835,6 +851,7 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
     <div id="map"></div>
 
     <div id="navCard">
+      <div id="navTitle">Next checkpoint: —</div>
       <div id="navManeuver">
         <div id="navManeuverIcon" aria-hidden="true">↑</div>
         <div id="navManeuverText">
@@ -851,7 +868,7 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
       </div>
     </div>
 
-    <div id="nextAddressPanel" class="floating-info-panel"><div class="info-panel-label" data-i18n-label="nextAddress">NEXT ADDRESS</div><div id="navTitle">Next checkpoint: —</div></div>
+    <div id="nextAddressPanel" class="floating-info-panel"><div class="info-panel-label" data-i18n-label="nextAddress">NEXT ADDRESS</div><div id="navTitleLandscape">Next checkpoint: —</div></div>
     <div id="nextDistancePanel" class="floating-info-panel"><div class="info-panel-label" data-i18n-label="nextDistance">KM TO NEXT CHECKPOINT</div><div id="nextCheckpointKm">—</div></div>
     <div id="finishDistancePanel" class="floating-info-panel"><div class="info-panel-label" data-i18n-label="finishDistance">KM TO FINISH</div><div id="navRemainingStandalone">—</div></div>
     <div id="arrivalPanel" class="floating-info-panel"><div class="info-panel-label" data-i18n-label="arrival">ARRIVAL TIME</div><div id="etaFinishStandalone">—</div></div>
@@ -1148,6 +1165,51 @@ function fitPanelTexts(){
   const timerEl=$('timer');
   if(timerEl)fitTextToBox(timerEl,landscape?32:33,18);
   document.querySelectorAll('#runEta .run-eta-value').forEach(el=>fitTextToBox(el,landscape?14.5:15.5,10.5));
+  if(landscape)fitFloatingPanelText();
+  else document.querySelectorAll('#navInstruction,#navDistance,#navTitle,#timer,#navRoadDistance,#status,#activeRunControls button,#navTitleLandscape,#nextCheckpointKm,#navRemainingStandalone,#etaFinishStandalone,#etaPaceStandalone,.info-panel-label').forEach(el=>{el.style.removeProperty('font-size');el.style.removeProperty('line-height');el.style.removeProperty('white-space');el.style.removeProperty('overflow-wrap');el.style.removeProperty('min-height')});
+}
+
+// Scale each landscape panel's important text from BOTH its width and height.
+// A fit pass then trims the font only when the actual content would overflow.
+function fitFloatingPanelText(){
+  if(!document.body.classList.contains('landscape-running'))return;
+  const specs={
+    nextAddressPanel:[['.info-panel-label',10,8,11],['#navTitleLandscape',15,10,23]],
+    nextDistancePanel:[['.info-panel-label',10,8,11],['#nextCheckpointKm',23,12,31]],
+    finishDistancePanel:[['.info-panel-label',10,8,11],['#navRemainingStandalone',23,12,31]],
+    arrivalPanel:[['.info-panel-label',10,8,11],['#etaFinishStandalone',23,12,31]],
+    pacePanel:[['.info-panel-label',10,8,11],['#etaPaceStandalone',22,11,29]],
+    runPanel:[['.run-timer-main h2',14,10,18],['#timer',31,18,42],['#status',12,9,15]],
+    navCard:[['#navTitleLandscape',14,10,20],['#navDistance',24,15,34],['#navInstruction',16,11,22],['#navRoadDistance',12,9,15]]
+  };
+  Object.entries(specs).forEach(([id,items])=>{
+    const panel=$(id);if(!panel||!panel.getClientRects().length)return;
+    const rect=panel.getBoundingClientRect();
+    const w=Math.max(80,rect.width-24),h=Math.max(38,rect.height-22);
+    // Geometric mean lets either dimension contribute, without width alone
+    // making text enormous in a short panel (or height alone in a narrow one).
+    const scale=Math.max(.68,Math.min(1.48,Math.sqrt((w/190)*(h/76))));
+    items.forEach(([selector,base,min,max])=>{
+      const el=panel.querySelector(selector);if(!el)return;
+      const size=Math.max(min,Math.min(max,base*scale));
+      el.style.fontSize=size.toFixed(1)+'px';
+      el.style.lineHeight=selector.includes('label')?'1.15':'1.16';
+      // Allow wrapping for descriptive text; numeric readouts stay compact.
+      if(selector==='#navTitleLandscape'||selector==='#navInstruction'){
+        el.style.whiteSpace='normal';el.style.overflowWrap='anywhere';
+      }
+      let fitted=size;
+      while(fitted>min && (el.scrollWidth>el.clientWidth+1 || el.scrollHeight>el.clientHeight+1)){
+        fitted-=.5;el.style.fontSize=fitted.toFixed(1)+'px';
+      }
+    });
+    // Buttons scale gently, but never below a practical touch target.
+    if(id==='runPanel')panel.querySelectorAll('#activeRunControls button').forEach(btn=>{
+      const fs=Math.max(10,Math.min(15,12*scale));
+      btn.style.fontSize=fs.toFixed(1)+'px';
+      btn.style.minHeight=Math.max(30,Math.min(42,36*scale))+'px';
+    });
+  });
 }
 
 function applyNavTextScale(){
@@ -1205,7 +1267,7 @@ function applyTheme(theme){
   document.body.dataset.theme=normalized;
   localStorage.setItem('rct_theme',normalized);
   const label=normalized==='dark'?'Switch to light mode':'Switch to dark mode';
-  for(const id of ['themeToggle','landscapeThemeToggle']){
+  for(const id of ['themeToggle','landscapeThemeToggle','mapThemeToggle']){
     const btn=$(id);
     if(btn){
       btn.textContent=normalized==='dark'?'☀️':'🌙';
@@ -1256,6 +1318,7 @@ let compassControlButton=null,threeDControlButton=null;
 function updateMapOrientationButton(){
   if(!compassControlButton)return;
   const label=mapHeadingUp?'Switch to north-up':'Switch to driving-direction-up';
+  compassControlButton.textContent=mapHeadingUp?'🧭':'⌖';
   compassControlButton.title=label;
   compassControlButton.setAttribute('aria-label',label);
   compassControlButton.setAttribute('aria-pressed',String(mapHeadingUp));
@@ -1317,36 +1380,27 @@ const map=new maplibregl.Map({
   antialias:false
 });
 window.routeTrackerMap=map;
-map.addControl(new maplibregl.NavigationControl({showCompass:true,showZoom:true,visualizePitch:true}),'top-right');
-
-map.on('load',()=>{
-  const compass=map.getContainer().querySelector('.maplibregl-ctrl-compass');
-  if(compass){
-    compassControlButton=compass;
-    compass.addEventListener('click',e=>{
-      e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-      toggleMapOrientation();
-    },true);
-    updateMapOrientationButton();
-  }
-});
-
-const threeDControl={
+const routeMapToolbar={
   onAdd(){
     const wrap=document.createElement('div');
-    wrap.className='maplibregl-ctrl maplibregl-ctrl-group maplibregl-ctrl-3d';
-    const button=document.createElement('button');
-    button.type='button';
-    button.addEventListener('click',toggleMap3d);
-    wrap.appendChild(button);
-    threeDControlButton=button;
-    update3dButton();
-    this._container=wrap;
-    return wrap;
+    wrap.className='maplibregl-ctrl maplibregl-ctrl-group route-map-toolbar';
+    const makeButton=(label,title,handler)=>{
+      const button=document.createElement('button');button.type='button';button.textContent=label;
+      button.title=title;button.setAttribute('aria-label',title);button.addEventListener('click',handler);
+      wrap.appendChild(button);return button;
+    };
+    makeButton('−','Zoom out',()=>map.zoomOut({duration:250}));
+    makeButton('+','Zoom in',()=>map.zoomIn({duration:250}));
+    compassControlButton=makeButton('⌖','Switch map orientation',toggleMapOrientation);
+    threeDControlButton=makeButton('3D','Toggle 3D view',toggleMap3d);
+    const themeButton=makeButton(document.body.dataset.theme==='dark'?'☀️':'🌙','Toggle dark mode',toggleTheme);
+    themeButton.id='mapThemeToggle';
+    updateMapOrientationButton();update3dButton();
+    this._container=wrap;return wrap;
   },
-  onRemove(){this._container?.remove();threeDControlButton=null}
+  onRemove(){this._container?.remove();compassControlButton=null;threeDControlButton=null}
 };
-map.addControl(threeDControl,'top-right');
+map.addControl(routeMapToolbar,'top-right');
 map.on('error',e=>console.warn('MapLibre map error:',e.error||e));
 
 const originalMapPaintValues=new Map();
@@ -3248,10 +3302,10 @@ function setupFloatingLandscapePanels(){
     saved[cfg.id]=state;
   });
   save();
-  window.addEventListener('rct-layout-mode-change',()=>{panelRefreshers.forEach(refresh=>refresh());requestAnimationFrame(fitPanelTexts)});
-  window.addEventListener('resize',()=>{panelRefreshers.forEach(refresh=>refresh());requestAnimationFrame(fitPanelTexts)});
+  window.addEventListener('rct-layout-mode-change',()=>{panelRefreshers.forEach(refresh=>refresh());requestAnimationFrame(()=>{fitPanelTexts();fitFloatingPanelText()})});
+  window.addEventListener('resize',()=>{panelRefreshers.forEach(refresh=>refresh());requestAnimationFrame(()=>{fitPanelTexts();fitFloatingPanelText()})});
   if(typeof ResizeObserver!=='undefined'){
-    const ro=new ResizeObserver(()=>fitPanelTexts());
+    const ro=new ResizeObserver(()=>{requestAnimationFrame(()=>{fitPanelTexts();fitFloatingPanelText()})});
     panels.forEach(cfg=>{const el=$(cfg.id);if(el)ro.observe(el)});
   }
 }
@@ -3260,17 +3314,24 @@ setupFloatingLandscapePanels();
 // Keep the independent floating readouts synchronised with the existing route calculations.
 function syncFloatingInfoPanels(){
   const copy=(from,to)=>{const a=$(from),b=$(to);if(a&&b)b.textContent=a.textContent||'—'};
+  copy('navTitle','navTitleLandscape');
   copy('navRemaining','navRemainingStandalone');
   copy('etaFinish','etaFinishStandalone');
   copy('etaPace','etaPaceStandalone');
   const distanceText=$('navRoadDistance')?.textContent||'';
-  const kmMatch=distanceText.match(/([0-9]+(?:[.,][0-9]+)?)\\s*km/i);
-  if(kmMatch)$('nextCheckpointKm').textContent=kmMatch[1].replace(',','.')+' km';
-  else if($('navDistance')?.textContent==='Route completed')$('nextCheckpointKm').textContent='Done';
+  const kmMatch=distanceText.match(/([0-9]+(?:[.,][0-9]+)?)\s*km\b/i);
+  const metreMatch=distanceText.match(/([0-9]+(?:[.,][0-9]+)?)\s*m\b/i);
+  if(kmMatch){
+    const km=Number(kmMatch[1].replace(',','.'));
+    $('nextCheckpointKm').textContent=Number.isFinite(km)?km.toFixed(1)+' km':'—';
+  }else if(metreMatch){
+    const km=Number(metreMatch[1].replace(',','.'))/1000;
+    $('nextCheckpointKm').textContent=km.toFixed(1)+' km';
+  }else if($('navDistance')?.textContent==='Route completed')$('nextCheckpointKm').textContent='—';
   else $('nextCheckpointKm').textContent='—';
 }
 const floatingInfoObserver=new MutationObserver(syncFloatingInfoPanels);
-['navRemaining','etaFinish','etaPace','navRoadDistance','navDistance'].forEach(id=>{const el=$(id);if(el)floatingInfoObserver.observe(el,{childList:true,subtree:true,characterData:true})});
+['navTitle','navRemaining','etaFinish','etaPace','navRoadDistance','navDistance'].forEach(id=>{const el=$(id);if(el)floatingInfoObserver.observe(el,{childList:true,subtree:true,characterData:true})});
 syncFloatingInfoPanels();
 
 const initialLang=new URLSearchParams(location.search).get('lang');
