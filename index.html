@@ -528,8 +528,8 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
     color:var(--landscape-panel-text);
     box-shadow:0 4px 16px rgba(0,0,0,0.32);
     backdrop-filter:blur(9px);
-    min-width:205px;
-    min-height:92px;
+    min-width:0;
+    min-height:0;
     max-width:85vw;
     max-height:calc(100dvh - 64px);
     overflow:auto;
@@ -608,6 +608,26 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
   body.landscape-running #progressPercent{font-size:13px}
   body.landscape-running .timeline-track-container{padding:5px 0 3px;margin:0}
   body.landscape-running .progress-wrap{height:7px}
+
+  body.landscape-running .floating-info-panel{
+    display:block;position:absolute;z-index:7;
+    min-width:0;max-width:48vw;
+    padding:9px 11px;border:1px solid var(--landscape-panel-border);
+    border-radius:12px;background:var(--landscape-panel-bg);
+    color:var(--landscape-panel-text);box-shadow:0 4px 16px rgba(0,0,0,.30);
+    backdrop-filter:blur(9px);overflow-wrap:anywhere;
+  }
+  body.landscape-running .info-panel-label{color:var(--landscape-panel-muted);font-size:10px}
+  body.landscape-running #nextAddressPanel{left:8px;top:calc(8px + 178px);width:clamp(190px,29vw,280px)}
+  body.landscape-running #nextDistancePanel{left:8px;top:calc(8px + 265px);width:clamp(118px,16vw,160px)}
+  body.landscape-running #finishDistancePanel{right:8px;top:8px;width:clamp(118px,16vw,160px)}
+  body.landscape-running #arrivalPanel{right:8px;top:82px;width:clamp(118px,16vw,160px)}
+  body.landscape-running #pacePanel{right:8px;top:156px;width:clamp(118px,16vw,160px)}
+  body.landscape-running #nextCheckpointKm{font-size:clamp(18px,2vw,24px)}
+  body.landscape-running #navRemainingStandalone,
+  body.landscape-running #etaFinishStandalone,
+  body.landscape-running #etaPaceStandalone{font-size:clamp(17px,1.9vw,23px)}
+  body.landscape-running #runEta{display:none!important}
 
   body.landscape-running #navCard{
     position:absolute;
@@ -730,6 +750,46 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
   body.landscape-running .panel-floating.is-unlocked{outline:1px dashed var(--primary-strong)}
   body.landscape-running .panel-floating.is-unlocked:not(:has(button:hover)){cursor:grab}
 }
+
+
+/* Independent navigation information panels (portrait remains in the existing layout). */
+.floating-info-panel{display:contents}
+.info-panel-label{font-size:10px;font-weight:800;letter-spacing:.045em;color:var(--text-subtle);margin-bottom:4px}
+#navTitle{font-size:clamp(14px,1.35vw,19px);font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+#nextCheckpointKm,#navRemainingStandalone,#etaFinishStandalone,#etaPaceStandalone{font-size:clamp(18px,2vw,25px);font-weight:850;line-height:1.15;font-variant-numeric:tabular-nums}
+
+/* In landscape, each floating panel becomes its own sizing container. Text follows
+   the panel's width (not the phone's screen width), so resizing works both ways. */
+@media (orientation:landscape){
+  body.landscape-running .panel-floating{container-type:inline-size;}
+  body.landscape-running .floating-info-panel{min-width:0;}
+  body.landscape-running .floating-info-panel .info-panel-label{
+    font-size:clamp(7px,7.2cqi,10px);line-height:1.15;letter-spacing:.025em;
+    overflow-wrap:anywhere;
+  }
+  body.landscape-running #navTitle{
+    font-size:clamp(9px,5.2cqi,18px);line-height:1.18;
+    white-space:normal;overflow:visible;text-overflow:clip;
+    padding-right:25px;overflow-wrap:anywhere;
+  }
+  body.landscape-running #nextCheckpointKm,
+  body.landscape-running #navRemainingStandalone,
+  body.landscape-running #etaFinishStandalone,
+  body.landscape-running #etaPaceStandalone{
+    font-size:clamp(10px,15cqi,25px);line-height:1.12;
+    overflow-wrap:anywhere;
+  }
+  body.landscape-running #runPanel .run-timer-main h2{font-size:clamp(9px,5.8cqi,14px)}
+  body.landscape-running #runPanel #timer{font-size:clamp(16px,13cqi,34px);line-height:1.08}
+  body.landscape-running #runPanel #status{font-size:clamp(8px,4.4cqi,12px)}
+  body.landscape-running #runPanel #activeRunControls button{
+    font-size:clamp(8px,4.8cqi,13.5px);padding:clamp(3px,2.2cqi,7px);
+    min-height:clamp(25px,13cqi,36px);white-space:normal;overflow-wrap:anywhere;
+  }
+  body.landscape-running #navCard #navDistance{font-size:clamp(13px,10cqi,28px)}
+  body.landscape-running #navCard #navInstruction{font-size:clamp(9px,5.7cqi,17px)}
+  body.landscape-running #navCard #navRoadDistance{font-size:clamp(8px,4.2cqi,12.5px)}
+}
 </style>
 </head>
 <body>
@@ -775,7 +835,6 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
     <div id="map"></div>
 
     <div id="navCard">
-      <div id="navTitle">Next checkpoint: —</div>
       <div id="navManeuver">
         <div id="navManeuverIcon" aria-hidden="true">↑</div>
         <div id="navManeuverText">
@@ -791,6 +850,12 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
         <div class="run-eta-item"><span id="etaPaceLabel" class="run-eta-label">Pace vs average</span><strong id="etaPace" class="run-eta-value">—</strong></div>
       </div>
     </div>
+
+    <div id="nextAddressPanel" class="floating-info-panel"><div class="info-panel-label" data-i18n-label="nextAddress">NEXT ADDRESS</div><div id="navTitle">Next checkpoint: —</div></div>
+    <div id="nextDistancePanel" class="floating-info-panel"><div class="info-panel-label" data-i18n-label="nextDistance">KM TO NEXT CHECKPOINT</div><div id="nextCheckpointKm">—</div></div>
+    <div id="finishDistancePanel" class="floating-info-panel"><div class="info-panel-label" data-i18n-label="finishDistance">KM TO FINISH</div><div id="navRemainingStandalone">—</div></div>
+    <div id="arrivalPanel" class="floating-info-panel"><div class="info-panel-label" data-i18n-label="arrival">ARRIVAL TIME</div><div id="etaFinishStandalone">—</div></div>
+    <div id="pacePanel" class="floating-info-panel"><div class="info-panel-label" data-i18n-label="pace">PACE</div><div id="etaPaceStandalone">—</div></div>
 
     <div id="runPanel" class="run-controls-panel">
       <div class="run-timer-top">
@@ -3031,7 +3096,7 @@ function download(name,content,type){
 // Floating landscape panels: drag from any non-control area, resize, and lock independently.
 function setupFloatingLandscapePanels(){
   const mapHost=$('map')?.parentElement;
-  const panels=[{id:'runPanel'},{id:'navCard'}];
+  const panels=[{id:'runPanel'},{id:'navCard'},{id:'nextAddressPanel'},{id:'nextDistancePanel'},{id:'finishDistancePanel'},{id:'arrivalPanel'},{id:'pacePanel'}];
   const storageKey='rct_landscape_panel_layout_v1';
   let saved={};
   try{saved=JSON.parse(localStorage.getItem(storageKey)||'{}')||{}}catch{}
@@ -3084,7 +3149,7 @@ function setupFloatingLandscapePanels(){
     function applySaved(){
       if(!isLandscape()||!state.position){clearPresentationLayout(panel);return}
       const pos=state.position;
-      const w=Math.max(22,Math.min(52,Number(pos.w)||38));
+      const w=Math.max(10,Math.min(52,Number(pos.w)||38));
       const x=Math.max(0,Math.min(100-w,Number(pos.x)||0));
       const y=Math.max(0,Math.min(72,Number(pos.y)||0));
       panel.style.left=x+'%';
@@ -3092,7 +3157,7 @@ function setupFloatingLandscapePanels(){
       panel.style.right='auto';
       panel.style.bottom='auto';
       panel.style.width=w+'%';
-      panel.style.height=pos.h?Math.max(15,Math.min(82,Number(pos.h)))+'%':'';
+      panel.style.height=pos.h?Math.max(8,Math.min(82,Number(pos.h)))+'%':'';
     }
     applySaved();updateLock();panelRefreshers.push(applySaved);
 
@@ -3125,8 +3190,8 @@ function setupFloatingLandscapePanels(){
           position:{
             x:Math.max(0,Math.min(100,(r2.left-hr.left)/hr.width*100)),
             y:Math.max(0,Math.min(100,(r2.top-hr.top)/hr.height*100)),
-            w:Math.max(22,Math.min(52,r2.width/hr.width*100)),
-            h:Math.max(15,Math.min(82,r2.height/hr.height*100))
+            w:Math.max(10,Math.min(52,r2.width/hr.width*100)),
+            h:Math.max(8,Math.min(82,r2.height/hr.height*100))
           }
         };
         Object.assign(state,saved[cfg.id]);
@@ -3147,8 +3212,8 @@ function setupFloatingLandscapePanels(){
       const move=ev=>{
         if(ev.pointerId!==e.pointerId)return;
         ev.preventDefault();
-        const w=Math.max(205,Math.min(hr.width*0.52,start.w+ev.clientX-start.x));
-        const h=Math.max(92,Math.min(hr.height-maxBottomOffset-start.top,start.h+ev.clientY-start.y));
+        const w=Math.max(100,Math.min(hr.width*0.52,start.w+ev.clientX-start.x));
+        const h=Math.max(48,Math.min(hr.height-maxBottomOffset-start.top,start.h+ev.clientY-start.y));
         const left=Math.max(0,Math.min(hr.width-w,start.left));
         const top=Math.max(0,Math.min(hr.height-h-maxBottomOffset,start.top));
         panel.style.left=(left/hr.width*100)+'%';
@@ -3169,8 +3234,8 @@ function setupFloatingLandscapePanels(){
           position:{
             x:Math.max(0,Math.min(100,(r2.left-hr.left)/hr.width*100)),
             y:Math.max(0,Math.min(100,(r2.top-hr.top)/hr.height*100)),
-            w:Math.max(22,Math.min(52,r2.width/hr.width*100)),
-            h:Math.max(15,Math.min(82,r2.height/hr.height*100))
+            w:Math.max(10,Math.min(52,r2.width/hr.width*100)),
+            h:Math.max(8,Math.min(82,r2.height/hr.height*100))
           }
         };
         Object.assign(state,saved[cfg.id]);
@@ -3191,6 +3256,22 @@ function setupFloatingLandscapePanels(){
   }
 }
 setupFloatingLandscapePanels();
+
+// Keep the independent floating readouts synchronised with the existing route calculations.
+function syncFloatingInfoPanels(){
+  const copy=(from,to)=>{const a=$(from),b=$(to);if(a&&b)b.textContent=a.textContent||'—'};
+  copy('navRemaining','navRemainingStandalone');
+  copy('etaFinish','etaFinishStandalone');
+  copy('etaPace','etaPaceStandalone');
+  const distanceText=$('navRoadDistance')?.textContent||'';
+  const kmMatch=distanceText.match(/([0-9]+(?:[.,][0-9]+)?)\\s*km/i);
+  if(kmMatch)$('nextCheckpointKm').textContent=kmMatch[1].replace(',','.')+' km';
+  else if($('navDistance')?.textContent==='Route completed')$('nextCheckpointKm').textContent='Done';
+  else $('nextCheckpointKm').textContent='—';
+}
+const floatingInfoObserver=new MutationObserver(syncFloatingInfoPanels);
+['navRemaining','etaFinish','etaPace','navRoadDistance','navDistance'].forEach(id=>{const el=$(id);if(el)floatingInfoObserver.observe(el,{childList:true,subtree:true,characterData:true})});
+syncFloatingInfoPanels();
 
 const initialLang=new URLSearchParams(location.search).get('lang');
 if(initialLang&&translations[initialLang])localStorage.setItem('rct_language',initialLang);
