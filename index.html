@@ -1227,7 +1227,7 @@ $('languageSelect').addEventListener('change',e=>{
 });
 
 let points=[],runs=[],routes={},activeRun=null,clockInterval=null,routeLine=null,markers=[],gpsWatch=null;
-let selectedPoints=new Set(),userMarker=null,navRouteLine=null,lastNavFetch=0,lastGpsPosition=null;
+let selectedPoints=new Set(),userMarker=null,navRouteLine=null,lastNavFetch=0,lastGpsPosition=null,nextTurnMarker=null;
 let navRequestKey=null,navLastOrigin=null,navTargetKey=null,navRequestId=0;
 let routeCumulativeMeters=[],routeDistanceReady=false,routeGeometry=null,routeGeometryCum=[],lastGpsHeading=0;
 let wakeLock=null,selectedCompareRoute=localStorage.getItem('rct_compare_route')||null;
@@ -1235,7 +1235,7 @@ let historyBaselineId=null,historyCompareId=null,historyDetailId=null,historyMon
 let gpsLastAcceptedAt=0,gpsLastAcceptedKm=null,gpsLastAcceptedPosition=null,gpsInitialized=false,lastGpsAccuracy=999,lastGpsSpeed=0;
 let mapHeadingUp=localStorage.getItem('rct_map_heading_up')!=='false';
 let map3dEnabled=localStorage.getItem('rct_map_3d')==='true';
-let filteredGpsHeading=null,lastZoomBand=null,pendingZoomBand=null,pendingZoomSince=0,lastZoomChangeAt=0,gpsMarkerAnimationFrame=null;
+let filteredGpsHeading=null,lastZoomBand=null,pendingZoomBand=null,pendingZoomSince=0,lastZoomChangeAt=0,gpsMarkerAnimationFrame=null,lastMapCameraUpdateAt=0,lastMapCameraPosition=null;
 let openTimelinePopoverIndex=null;
 
 const map=new maplibregl.Map({
@@ -1249,7 +1249,7 @@ const map=new maplibregl.Map({
   dragRotate:true,
   touchPitch:true,
   attributionControl:true,
-  antialias:true
+  antialias:false
 });
 window.routeTrackerMap=map;
 map.addControl(new maplibregl.NavigationControl({showCompass:true,showZoom:true,visualizePitch:true}),'top-right');
@@ -1390,22 +1390,36 @@ function setMapRouteLayer(kind,geometry,style={}){
   const apply=()=>{
     if(!map.isStyleLoaded()){map.once('idle',()=>setMapRouteLayer(kind,geometry,style));return}
     try{
+      const casingId=id+'-casing';
       const source=map.getSource(id);
-      if(source){
-        source.setData(routeFeature(geometry));
-        if(map.getLayer(id)){
-          map.setPaintProperty(id,'line-color',style.color||'#9333ea');
-          map.setPaintProperty(id,'line-width',style.width||4);
-          map.setPaintProperty(id,'line-opacity',style.opacity??0.92);
-        }
+      if(source)source.setData(routeFeature(geometry));
+      else map.addSource(id,{type:'geojson',data:routeFeature(geometry)});
+
+      const coreWidth=Number(style.width)||(kind==='navigation'?10:8);
+      const casingWidth=coreWidth+5;
+      if(!map.getLayer(casingId)){
+        map.addLayer({
+          id:casingId,type:'line',source:id,
+          layout:{'line-join':'round','line-cap':'round'},
+          paint:{'line-color':'#172033','line-width':casingWidth,'line-opacity':0.88}
+        });
       }else{
-        map.addSource(id,{type:'geojson',data:routeFeature(geometry)});
+        map.setPaintProperty(casingId,'line-width',casingWidth);
+        map.setPaintProperty(casingId,'line-opacity',0.88);
+      }
+      if(!map.getLayer(id)){
         map.addLayer({
           id,type:'line',source:id,
           layout:{'line-join':'round','line-cap':'round'},
-          paint:{'line-color':style.color||'#9333ea','line-width':style.width||4,'line-opacity':style.opacity??0.92}
+          paint:{'line-color':style.color||'#9333ea','line-width':coreWidth,'line-opacity':style.opacity??0.98}
         });
+      }else{
+        map.setPaintProperty(id,'line-color',style.color||'#9333ea');
+        map.setPaintProperty(id,'line-width',coreWidth);
+        map.setPaintProperty(id,'line-opacity',style.opacity??0.98);
       }
+      map.moveLayer(casingId);
+      map.moveLayer(id);
     }catch(err){console.warn('MapLibre route layer error:',err)}
   };
   if(map.isStyleLoaded())apply();else map.once('load',apply);
@@ -1414,17 +1428,7 @@ function refreshRouteOverlaysForTheme(){
   const apply=()=>{
     if(!map.isStyleLoaded()){map.once('idle',apply);return}
     for(const [kind,item] of Object.entries(routeLayerCache)){
-      const id=ROUTE_LAYER_IDS[kind];
-      if(!map.getLayer(id))setMapRouteLayer(kind,item.geometry,item.style);
-      if(map.getLayer(id)){
-        try{
-          map.setLayoutProperty(id,'visibility','visible');
-          map.setPaintProperty(id,'line-color',item.style.color||'#9333ea');
-          map.setPaintProperty(id,'line-width',item.style.width||(kind==='navigation'?5:4));
-          map.setPaintProperty(id,'line-opacity',item.style.opacity??0.94);
-          map.moveLayer(id);
-        }catch(err){console.warn('Could not refresh route overlay:',err)}
-      }
+      setMapRouteLayer(kind,item.geometry,item.style);
     }
   };
   apply();
@@ -1432,7 +1436,11 @@ function refreshRouteOverlaysForTheme(){
 function removeMapRouteLayer(kind){
   const id=ROUTE_LAYER_IDS[kind];if(!id)return;
   delete routeLayerCache[kind];
-  try{if(map.getLayer(id))map.removeLayer(id);if(map.getSource(id))map.removeSource(id)}catch{}
+  try{
+    if(map.getLayer(id))map.removeLayer(id);
+    if(map.getLayer(id+'-casing'))map.removeLayer(id+'-casing');
+    if(map.getSource(id))map.removeSource(id);
+  }catch{}
 }
 function routeBounds(geometry){
   const bounds=new maplibregl.LngLatBounds();
@@ -1876,7 +1884,7 @@ $('routeMap').onclick=async()=>{
     if(d.code!=='Ok')throw new Error(d.message||'Routing failed');
     removeMapRouteLayer('planned');
     routeLine=true;
-    setMapRouteLayer('planned',d.routes[0].geometry,{color:'#9333ea',width:4,opacity:.94});
+    setMapRouteLayer('planned',d.routes[0].geometry,{color:'#9333ea',width:8,opacity:1});
     const bounds=routeBounds(d.routes[0].geometry);
     if(!bounds.isEmpty())map.fitBounds(bounds,{padding:28,duration:600});
     alert(`Road route drawn. Estimated driving time: ${fmt(d.routes[0].duration*1000)}. Estimated distance: ${(d.routes[0].distance/1000).toFixed(1)} km.`);
@@ -2118,7 +2126,36 @@ function completeNextSection(now=Date.now(),source='manual'){
 }
 
 function targetForActive(){if(!activeRun)return null;return activeRun.sequence[activeRun.nextCp]||null}
-function clearNavLine(){if(navRouteLine){removeMapRouteLayer('navigation');navRouteLine=null}}
+function clearNextTurnMarker(){
+  if(nextTurnMarker){nextTurnMarker.remove();nextTurnMarker=null}
+}
+function updateNextTurnMarker(step,maneuver){
+  const location=step?.maneuver?.location;
+  const type=step?.maneuver?.type||'';
+  const symbol=maneuver?.symbol||'↑';
+  const isTurn=type==='turn'||type==='end of road'||type==='fork'||type==='merge'||
+    type==='off ramp'||type==='motorway exit'||type==='on ramp'||type==='ramp'||
+    type==='roundabout'||type==='rotary'||type==='roundabout turn';
+  if(!isTurn||!Array.isArray(location)||location.length<2||
+     !Number.isFinite(Number(location[0]))||!Number.isFinite(Number(location[1]))){
+    clearNextTurnMarker();return;
+  }
+  const glyph=symbol==='↻'?'⟳':symbol;
+  if(!nextTurnMarker){
+    const el=document.createElement('div');
+    el.className='map-marker next-turn-marker';
+    el.style.cssText='width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:#1767d1;border:3px solid #fff;box-shadow:0 2px 9px #0009;color:#fff;font:800 30px/1 system-ui,sans-serif;pointer-events:none;text-shadow:0 1px 2px #0006';
+    nextTurnMarker=new maplibregl.Marker({element:el,anchor:'center',rotationAlignment:'viewport',pitchAlignment:'viewport'})
+      .setLngLat(location).addTo(map);
+  }
+  const element=nextTurnMarker.getElement();
+  element.textContent=glyph;
+  nextTurnMarker.setLngLat(location);
+}
+function clearNavLine(){
+  clearNextTurnMarker();
+  if(navRouteLine){removeMapRouteLayer('navigation');navRouteLine=null}
+}
 function updateGpsArrowOrientation(){
   if(!userMarker)return;
   const angle=mapHeadingUp?0:lastGpsHeading;
@@ -2310,30 +2347,30 @@ function updateGpsMap(here,speedMps=null,heading=null,accuracy=999){
   const camera={center:[here.lon,here.lat],bearing:desiredBearing,pitch:map3dEnabled?55:0};
   if(firstFix||desiredZoom===lastZoomBand)camera.zoom=desiredZoom;
 
-  if(firstFix){
-    userMarker.setLatLng([here.lat,here.lon]);
-    map.jumpTo(camera);
-  }else{
-    const markerStart=userMarker.getLngLat();
-    const startLng=markerStart.lng,startLat=markerStart.lat;
-    const startBearing=map.getBearing();
-    const targetBearing=startBearing+angleDifference(startBearing,desiredBearing);
-    const targetZoom=Object.prototype.hasOwnProperty.call(camera,'zoom')?camera.zoom:map.getZoom();
-    const duration=900;
-    const animationStart=performance.now();
+  userMarker.setLatLng([here.lat,here.lon]);
 
-    map.easeTo({center:[here.lon,here.lat],bearing:targetBearing,pitch:camera.pitch,zoom:targetZoom,duration,easing:t=>t,essential:true});
-    if(gpsMarkerAnimationFrame!==null)cancelAnimationFrame(gpsMarkerAnimationFrame);
-    const animateMarker=timestamp=>{
-      const t=Math.min(1,Math.max(0,(timestamp-animationStart)/duration));
-      userMarker?.setLatLng([startLat+(here.lat-startLat)*t,startLng+(here.lon-startLng)*t]);
-      if(t<1)gpsMarkerAnimationFrame=requestAnimationFrame(animateMarker);
-      else gpsMarkerAnimationFrame=null;
-    };
-    gpsMarkerAnimationFrame=requestAnimationFrame(animateMarker);
+  const cameraDistance=lastMapCameraPosition?distanceM(here,lastMapCameraPosition):Infinity;
+  const bearingDelta=Math.abs(angleDifference(map.getBearing(),desiredBearing));
+  const shouldUpdateCamera=firstFix||
+    (now-lastMapCameraUpdateAt>=2500&&(cameraDistance>=10||(mapHeadingUp&&bearingDelta>=12)));
+  if(firstFix){
+    map.jumpTo(camera);
+    lastMapCameraUpdateAt=now;
+    lastMapCameraPosition={...here};
+  }else if(shouldUpdateCamera){
+    const targetZoom=Object.prototype.hasOwnProperty.call(camera,'zoom')?camera.zoom:map.getZoom();
+    map.easeTo({
+      center:[here.lon,here.lat],
+      bearing:desiredBearing,
+      pitch:camera.pitch,
+      zoom:targetZoom,
+      duration:450,
+      easing:t=>t,
+      essential:false
+    });
+    lastMapCameraUpdateAt=now;
+    lastMapCameraPosition={...here};
   }
-  updateRunEta();
-  updateRunMarkers();
   updateNavigation(here,firstFix);
 }
 
@@ -2399,6 +2436,7 @@ function maneuverPresentation(step,approachMeters,followingStep,currentRoadStep)
 function updateNavigation(here,force){
   const target=targetForActive();
   if(!target){
+    clearNextTurnMarker();
     $('navTitle').textContent=activeRun?'Route completed':'Next checkpoint: —';
     $('navDistance').textContent=activeRun?'Route completed':'Start a route for navigation';
     $('navInstruction').textContent='';
@@ -2451,6 +2489,7 @@ function updateNavigation(here,force){
       const followingStep=nextStepIndex>=0?steps[nextStepIndex+1]:null;
       const approach=nextStep===depart?(Number(route.distance)||0):(Number(depart?.distance)||0);
       const maneuver=maneuverPresentation(nextStep,approach,followingStep,depart);
+      updateNextTurnMarker(nextStep,maneuver);
       const roadMeters=Number(route.distance)||0;
       activeRun.liveToNextMeters=roadMeters;
       activeRun.liveToNextAt=Date.now();
@@ -2472,7 +2511,7 @@ function updateNavigation(here,force){
       applyNavTextScale();
       $('navRoadDistance').textContent=roadDistance+' to checkpoint by road';
       navRouteLine=true;
-      setMapRouteLayer('navigation',route.geometry,{color:'#a855f7',width:5,opacity:1});
+      setMapRouteLayer('navigation',route.geometry,{color:'#a855f7',width:10,opacity:1});
     })
     .catch(err=>{
       console.warn('Navigation route request failed:',err);
@@ -2496,6 +2535,7 @@ function resetRunMap(){
   if(activeRun)activeRun.displayedManeuverKey=null;
   if(userMarker){removeMapOverlay(userMarker);userMarker=null}
   lastGpsPosition=null;
+  lastMapCameraUpdateAt=0;lastMapCameraPosition=null;
   redrawMarkers();
   document.querySelectorAll('#stops .stop').forEach(el=>el.classList.remove('completed','current'));
   document.querySelectorAll('#stops .groupbox').forEach(el=>el.classList.remove('area-completed','area-current'));
@@ -2562,7 +2602,7 @@ function startGps(){
     }
   },err=>{
     $('status').textContent='GPS permission/location unavailable. Use the manual arrival button. '+err.message;
-  },{enableHighAccuracy:true,maximumAge:2000,timeout:15000});
+  },{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
 }
 
 function elapsedRun(now=Date.now()){
@@ -2664,7 +2704,7 @@ $('startRun').onclick=async()=>{
   if(routeLine){removeMapRouteLayer('planned');routeLine=null}
   gpsInitialized=false;gpsLastAcceptedAt=0;gpsLastAcceptedKm=null;gpsLastAcceptedPosition=null;
   navRequestKey=null;navLastOrigin=null;navTargetKey=null;navRequestId++;lastNavFetch=0;
-  filteredGpsHeading=null;lastGpsAccuracy=999;lastGpsSpeed=0;lastZoomBand=null;pendingZoomBand=null;pendingZoomSince=0;lastZoomChangeAt=0;
+  filteredGpsHeading=null;lastGpsAccuracy=999;lastGpsSpeed=0;lastZoomBand=null;pendingZoomBand=null;pendingZoomSince=0;lastZoomChangeAt=0;lastMapCameraUpdateAt=0;lastMapCameraPosition=null;
   activeRun={
     routeName,
     started:Date.now(),
