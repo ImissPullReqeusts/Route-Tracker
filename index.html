@@ -1226,6 +1226,17 @@ function applyLanguage(){
   localStorage.setItem('rct_language',lang);
   $('languageSelect').value=lang;
   const set=(id,key)=>{const el=$(id);if(el&&d[key])el.textContent=d[key]};
+  const panelLabels={
+    en:{nextAddress:'NEXT ADDRESS',nextDistance:'KM TO NEXT CHECKPOINT',finishDistance:'KM TO FINISH',arrival:'ARRIVAL TIME',pace:'PACE'},
+    nl:{nextAddress:'VOLGEND ADRES',nextDistance:'KM TOT VOLGEND CHECKPOINT',finishDistance:'KM TOT EINDE',arrival:'AANKOMSTTIJD',pace:'TEMPO'},
+    es:{nextAddress:'PRÓXIMA DIRECCIÓN',nextDistance:'KM AL SIGUIENTE PUNTO',finishDistance:'KM HASTA EL FINAL',arrival:'HORA DE LLEGADA',pace:'RITMO'},
+    de:{nextAddress:'NÄCHSTE ADRESSE',nextDistance:'KM BIS ZUM NÄCHSTEN PUNKT',finishDistance:'KM BIS ZUM ZIEL',arrival:'ANKUNFTSZEIT',pace:'TEMPO'},
+    fr:{nextAddress:'PROCHAINE ADRESSE',nextDistance:'KM JUSQU’AU PROCHAIN POINT',finishDistance:'KM JUSQU’À L’ARRIVÉE',arrival:'HEURE D’ARRIVÉE',pace:'RYTHME'}
+  }[lang];
+  if(panelLabels)document.querySelectorAll('[data-i18n-label]').forEach(el=>{
+    const key=el.dataset.i18nLabel;
+    if(panelLabels[key])el.textContent=panelLabels[key];
+  });
   $('routeName').placeholder=d.routePlaceholder;
   $('address').placeholder=d.addressPlaceholder;
   $('savedRoutes').options[0].text=d.loadSaved;
@@ -2248,28 +2259,76 @@ function targetForActive(){if(!activeRun)return null;return activeRun.sequence[a
 function clearNextTurnMarker(){
   if(nextTurnMarker){nextTurnMarker.remove();nextTurnMarker=null}
 }
-function updateNextTurnMarker(step,maneuver){
-  const location=step?.maneuver?.location;
-  const type=step?.maneuver?.type||'';
-  const symbol=maneuver?.symbol||'↑';
+function bearingBetweenCoordinates(a,b){
+  const toRad=v=>v*Math.PI/180,toDeg=v=>v*180/Math.PI;
+  const lon1=toRad(Number(a[0])),lat1=toRad(Number(a[1]));
+  const lon2=toRad(Number(b[0])),lat2=toRad(Number(b[1]));
+  const y=Math.sin(lon2-lon1)*Math.cos(lat2);
+  const x=Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(lon2-lon1);
+  return (toDeg(Math.atan2(y,x))+360)%360;
+}
+function updateNextTurnMarker(step,maneuver,followingStep){
+  const m=step?.maneuver||{};
+  const type=m.type||'';
+  const location=m.location;
+  const isRoundabout=type==='roundabout'||type==='rotary'||type==='roundabout turn';
   const isTurn=type==='turn'||type==='end of road'||type==='fork'||type==='merge'||
-    type==='off ramp'||type==='motorway exit'||type==='on ramp'||type==='ramp'||
-    type==='roundabout'||type==='rotary'||type==='roundabout turn';
+    type==='off ramp'||type==='motorway exit'||type==='on ramp'||type==='ramp'||isRoundabout;
   if(!isTurn||!Array.isArray(location)||location.length<2||
      !Number.isFinite(Number(location[0]))||!Number.isFinite(Number(location[1]))){
     clearNextTurnMarker();return;
   }
-  const glyph=symbol==='↻'?'⟳':symbol;
+
+  // For a roundabout, the step after the roundabout is the selected exit road.
+  // Place the arrow at that road's start and orient it along its first segment.
+  const directionStep=isRoundabout&&followingStep?.geometry?.coordinates?.length>1
+    ?followingStep:step;
+  const coordinates=directionStep?.geometry?.coordinates||[];
+  let markerLocation=location;
+  let roadBearing=null;
+  if(Array.isArray(coordinates)&&coordinates.length>1){
+    const first=coordinates[0];
+    if(isRoundabout&&Array.isArray(first)&&first.length>=2&&
+       Number.isFinite(Number(first[0]))&&Number.isFinite(Number(first[1]))){
+      markerLocation=first;
+    }
+    for(let i=1;i<coordinates.length;i++){
+      const a=coordinates[i-1],b=coordinates[i];
+      if(Array.isArray(a)&&Array.isArray(b)&&
+         Number.isFinite(Number(a[0]))&&Number.isFinite(Number(a[1]))&&
+         Number.isFinite(Number(b[0]))&&Number.isFinite(Number(b[1]))&&
+         (Math.abs(Number(a[0])-Number(b[0]))>1e-8||Math.abs(Number(a[1])-Number(b[1]))>1e-8)){
+        roadBearing=bearingBetweenCoordinates(a,b);break;
+      }
+    }
+  }
+
+  const exitNumber=Number(m.exit);
+  const exitLabel=isRoundabout&&Number.isFinite(exitNumber)&&exitNumber>0
+    ?`${exitNumber}${exitNumber===1?'st':exitNumber===2?'nd':exitNumber===3?'rd':'th'} exit`
+    :'';
   if(!nextTurnMarker){
     const el=document.createElement('div');
     el.className='map-marker next-turn-marker';
-    el.style.cssText='width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:#1767d1;border:3px solid #fff;box-shadow:0 2px 9px #0009;color:#fff;font:800 30px/1 system-ui,sans-serif;pointer-events:none;text-shadow:0 1px 2px #0006';
-    nextTurnMarker=new maplibregl.Marker({element:el,anchor:'center',rotationAlignment:'viewport',pitchAlignment:'viewport'})
-      .setLngLat(location).addTo(map);
+    el.style.cssText='position:relative;width:48px;height:52px;display:flex;align-items:flex-end;justify-content:center;pointer-events:none;filter:drop-shadow(0 1px 3px #0009)';
+    el.innerHTML=`${exitLabel?'<span class="next-turn-exit-label"></span>':''}<svg viewBox="0 0 30 40" width="30" height="40" aria-hidden="true"><path d="M15 2 L27 30 L15 24 L3 30 Z" fill="#ffffff" stroke="#1767d1" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
+    nextTurnMarker=new maplibregl.Marker({element:el,anchor:'center',rotationAlignment:'map',pitchAlignment:'map'})
+      .setLngLat(markerLocation).addTo(map);
   }
-  const element=nextTurnMarker.getElement();
-  element.textContent=glyph;
-  nextTurnMarker.setLngLat(location);
+  const markerElement=nextTurnMarker.getElement();
+  let label=markerElement.querySelector('.next-turn-exit-label');
+  if(exitLabel){
+    if(!label){
+      label=document.createElement('span');
+      label.className='next-turn-exit-label';
+      markerElement.appendChild(label);
+    }
+    label.textContent=exitLabel;
+    label.style.cssText='position:absolute;top:-2px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#123b70;color:#fff;border:1px solid #fff;border-radius:10px;padding:2px 6px;font:700 10px/1.2 system-ui,sans-serif;letter-spacing:.1px;box-shadow:0 1px 3px #0008';
+    if(roadBearing!==null)label.style.transform=`translateX(-50%) rotate(${-roadBearing}deg)`;
+  }else if(label){label.remove()}
+  nextTurnMarker.setLngLat(markerLocation);
+  if(roadBearing!==null)nextTurnMarker.setRotation(roadBearing);
 }
 function clearNavLine(){
   clearNextTurnMarker();
@@ -2300,12 +2359,8 @@ function averageHistoricalSection(history,from,to){
 }
 function updateRunPace(history,d){
   const el=$('etaPace');
-  if(!activeRun){el.textContent='—';el.title='';el.className='run-eta-value';return}
-  if(!activeRun.legs.length){
-    el.textContent=d.etaWaiting||'Awaiting first checkpoint';
-    el.title=d.etaFirstCheckpointTitle||'Complete a checkpoint to compare your pace with previous routes';
-    el.className='run-eta-value';
-    return;
+  if(!activeRun || !activeRun.legs.length){
+    el.textContent='—';el.title='';el.className='run-eta-value';return
   }
   let actual=0,expected=0,count=0;
   activeRun.legs.forEach(leg=>{
@@ -2314,9 +2369,7 @@ function updateRunPace(history,d){
     actual+=Number(leg.duration)||0;expected+=avg;count++;
   });
   if(!count){
-    el.textContent=d.etaNoData||'Not enough history';
-    el.title=d.etaNoHistoryTitle||'No previous timing exists for these completed sections yet';
-    el.className='run-eta-value';
+    el.textContent='—';el.title='';el.className='run-eta-value';
     return;
   }
   const delta=actual-expected;
@@ -2608,7 +2661,7 @@ function updateNavigation(here,force){
       const followingStep=nextStepIndex>=0?steps[nextStepIndex+1]:null;
       const approach=nextStep===depart?(Number(route.distance)||0):(Number(depart?.distance)||0);
       const maneuver=maneuverPresentation(nextStep,approach,followingStep,depart);
-      updateNextTurnMarker(nextStep,maneuver);
+      updateNextTurnMarker(nextStep,maneuver,followingStep);
       const roadMeters=Number(route.distance)||0;
       activeRun.liveToNextMeters=roadMeters;
       activeRun.liveToNextAt=Date.now();
