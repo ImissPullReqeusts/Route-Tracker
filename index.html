@@ -2279,54 +2279,66 @@ function updateNextTurnMarker(step,maneuver,followingStep){
     clearNextTurnMarker();return;
   }
 
-  // For a roundabout, the step after the roundabout is the selected exit road.
-  // Place the arrow at that road's start and orient it along its first segment.
-  const directionStep=isRoundabout&&followingStep?.geometry?.coordinates?.length>1
+  // OSRM's maneuver step geometry is the selected outgoing road for ordinary
+  // turns. A roundabout's following step is the selected exit road. Use that
+  // real route geometry, rather than a generic left/right icon or circle.
+  const outgoingStep=(isRoundabout&&followingStep?.geometry?.coordinates?.length>1)
     ?followingStep:step;
-  const coordinates=directionStep?.geometry?.coordinates||[];
-  let markerLocation=location;
+  const coords=outgoingStep?.geometry?.coordinates||[];
+  const valid=Array.isArray(coords)?coords.filter(c=>Array.isArray(c)&&c.length>=2&&
+    Number.isFinite(Number(c[0]))&&Number.isFinite(Number(c[1]))):[];
+
+  let markerLocation=location.map(Number);
   let roadBearing=null;
-  if(Array.isArray(coordinates)&&coordinates.length>1){
-    const first=coordinates[0];
-    if(isRoundabout&&Array.isArray(first)&&first.length>=2&&
-       Number.isFinite(Number(first[0]))&&Number.isFinite(Number(first[1]))){
-      markerLocation=first;
-    }
-    for(let i=1;i<coordinates.length;i++){
-      const a=coordinates[i-1],b=coordinates[i];
-      if(Array.isArray(a)&&Array.isArray(b)&&
-         Number.isFinite(Number(a[0]))&&Number.isFinite(Number(a[1]))&&
-         Number.isFinite(Number(b[0]))&&Number.isFinite(Number(b[1]))&&
-         (Math.abs(Number(a[0])-Number(b[0]))>1e-8||Math.abs(Number(a[1])-Number(b[1]))>1e-8)){
-        roadBearing=bearingBetweenCoordinates(a,b);break;
+  if(valid.length>1){
+    const first=valid[0];
+    // OSRM step geometry usually starts at the maneuver. If its first point
+    // is a little displaced, retain the actual maneuver coordinate instead.
+    const nearStart=distanceM(
+      {lat:markerLocation[1],lon:markerLocation[0]},
+      {lat:Number(first[1]),lon:Number(first[0])}
+    )<35;
+    const points=nearStart?valid:valid.slice(0);
+    let remaining=7; // Move a few metres onto the chosen road so the arrow sits on the purple line.
+    let previous=points[0];
+    for(let i=1;i<points.length;i++){
+      const current=points[i];
+      const segmentMeters=distanceM(
+        {lat:Number(previous[1]),lon:Number(previous[0])},
+        {lat:Number(current[1]),lon:Number(current[0])}
+      );
+      if(segmentMeters<0.15){previous=current;continue}
+      if(roadBearing===null){
+        roadBearing=bearingBetweenCoordinates(previous,current);
       }
+      if(remaining<=segmentMeters){
+        const fraction=remaining/segmentMeters;
+        markerLocation=[
+          Number(previous[0])+(Number(current[0])-Number(previous[0]))*fraction,
+          Number(previous[1])+(Number(current[1])-Number(previous[1]))*fraction
+        ];
+        break;
+      }
+      remaining-=segmentMeters;
+      markerLocation=[Number(current[0]),Number(current[1])];
+      previous=current;
+    }
+    if(roadBearing===null&&valid.length>1){
+      roadBearing=bearingBetweenCoordinates(valid[0],valid[1]);
     }
   }
 
-  const exitNumber=Number(m.exit);
-  const exitLabel=isRoundabout&&Number.isFinite(exitNumber)&&exitNumber>0
-    ?`${exitNumber}${exitNumber===1?'st':exitNumber===2?'nd':exitNumber===3?'rd':'th'} exit`
-    :'';
   if(!nextTurnMarker){
     const el=document.createElement('div');
     el.className='map-marker next-turn-marker';
-    el.style.cssText='position:relative;width:48px;height:52px;display:flex;align-items:flex-end;justify-content:center;pointer-events:none;filter:drop-shadow(0 1px 3px #0009)';
-    el.innerHTML=`${exitLabel?'<span class="next-turn-exit-label"></span>':''}<svg viewBox="0 0 30 40" width="30" height="40" aria-hidden="true"><path d="M15 2 L27 30 L15 24 L3 30 Z" fill="#ffffff" stroke="#1767d1" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
+    el.setAttribute('aria-hidden','true');
+    el.style.cssText='width:20px;height:24px;display:grid;place-items:center;pointer-events:none;filter:drop-shadow(0 1px 2px #101820dd)';
+    // Slim forward arrow, similar to the route-direction pointer in a car
+    // navigator. The dark edge separates it from the purple route and map.
+    el.innerHTML='<svg viewBox="0 0 20 24" width="20" height="24" aria-hidden="true"><path d="M10 1 L19 12 L13 10.2 L13 23 L7 23 L7 10.2 L1 12 Z" fill="#ffffff" stroke="#263746" stroke-width="1.5" stroke-linejoin="round"/></svg>';
     nextTurnMarker=new maplibregl.Marker({element:el,anchor:'center',rotationAlignment:'map',pitchAlignment:'map'})
       .setLngLat(markerLocation).addTo(map);
   }
-  const markerElement=nextTurnMarker.getElement();
-  let label=markerElement.querySelector('.next-turn-exit-label');
-  if(exitLabel){
-    if(!label){
-      label=document.createElement('span');
-      label.className='next-turn-exit-label';
-      markerElement.appendChild(label);
-    }
-    label.textContent=exitLabel;
-    label.style.cssText='position:absolute;top:-2px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#123b70;color:#fff;border:1px solid #fff;border-radius:10px;padding:2px 6px;font:700 10px/1.2 system-ui,sans-serif;letter-spacing:.1px;box-shadow:0 1px 3px #0008';
-    if(roadBearing!==null)label.style.transform=`translateX(-50%) rotate(${-roadBearing}deg)`;
-  }else if(label){label.remove()}
   nextTurnMarker.setLngLat(markerLocation);
   if(roadBearing!==null)nextTurnMarker.setRotation(roadBearing);
 }
