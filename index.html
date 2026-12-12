@@ -2322,19 +2322,19 @@ function buildCurvedJunctionArrowSvg(geoCoords,centerCoord){
     if(Math.hypot(rawPts[i].x-prev.x,rawPts[i].y-prev.y)>=1.2)pts.push(rawPts[i]);
   }
   if(pts.length<2)return null;
-  let maxExtent=14;
+  let maxExtent=16;
   for(const p of pts){
     maxExtent=Math.max(maxExtent,Math.abs(p.x)+14,Math.abs(p.y)+14);
   }
-  const scale=22/maxExtent;
-  const sPts=pts.map(p=>({x:32+p.x*scale,y:32+p.y*scale}));
+  const scale=31/maxExtent;
+  const sPts=pts.map(p=>({x:42+p.x*scale,y:42+p.y*scale}));
   const tip=sPts[sPts.length-1];
   const prevTip=sPts[sPts.length-2];
   const dx=tip.x-prevTip.x,dy=tip.y-prevTip.y,len=Math.hypot(dx,dy)||1;
   const ux=dx/len,uy=dy/len,px=-uy,py=ux;
 
   // Build thick ribbon polygon along sPts stopping slightly before the arrowhead base
-  const headLen=11,headHalfW=8.5,shaftHalfW=3.4;
+  const headLen=14,headHalfW=11,shaftHalfW=4.6;
   const totalLen=sPts.reduce((acc,p,i)=>i?acc+Math.hypot(p.x-sPts[i-1].x,p.y-sPts[i-1].y):0,0);
   const trimDist=Math.min(headLen*0.72,totalLen*0.45);
   let shaftPts=[...sPts];
@@ -2380,7 +2380,7 @@ function buildCurvedJunctionArrowSvg(geoCoords,centerCoord){
   const tipStr=`${tipPt.x.toFixed(1)},${tipPt.y.toFixed(1)}`;
 
   const polyPoints=[...leftSide,neckL,wingL,tipStr,wingR,neckR,...rightSide].join(' ');
-  return `<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><polygon points="${polyPoints}" fill="#b8bec6" stroke="#18202b" stroke-width="2.4" stroke-linejoin="round"/></svg>`;
+  return `<svg viewBox="0 0 84 84" width="84" height="84" aria-hidden="true"><polygon points="${polyPoints}" fill="#b8bec6" stroke="#18202b" stroke-width="2.8" stroke-linejoin="round"/></svg>`;
 }
 function updateNextTurnMarker(step,maneuver,followingStep,incomingStep){
   const m=step?.maneuver||{};
@@ -2415,13 +2415,13 @@ function updateNextTurnMarker(step,maneuver,followingStep,incomingStep){
   if(departSeg.length>1)combined.push(...departSeg.slice(1));
 
   const svgHtml=buildCurvedJunctionArrowSvg(combined,markerLocation)||
-    '<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><path d="M32 10 L46 26 L37 24 L37 52 L27 52 L27 24 L18 26 Z" fill="#b8bec6" stroke="#18202b" stroke-width="2.4" stroke-linejoin="round"/></svg>';
+    '<svg viewBox="0 0 84 84" width="84" height="84" aria-hidden="true"><path d="M42 12 L60 33 L48.5 30.5 L48.5 68 L35.5 68 L35.5 30.5 L24 33 Z" fill="#b8bec6" stroke="#18202b" stroke-width="2.8" stroke-linejoin="round"/></svg>';
 
   if(!nextTurnMarker){
     const el=document.createElement('div');
     el.className='map-marker next-turn-marker';
     el.setAttribute('aria-hidden','true');
-    el.style.cssText='width:64px;height:64px;display:grid;place-items:center;pointer-events:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,0.45))';
+    el.style.cssText='width:84px;height:84px;display:grid;place-items:center;pointer-events:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,0.45))';
     el.innerHTML=svgHtml;
     nextTurnMarker=new maplibregl.Marker({element:el,anchor:'center',rotationAlignment:'map',pitchAlignment:'map'})
       .setLngLat(markerLocation).addTo(map);
@@ -2565,11 +2565,9 @@ function getZoomBand(kmh){
 }
 function applyNavigationMapPadding(){
   const h=map.getContainer().clientHeight||0;
-  // Push the map center down so the user arrow sits near the bottom of the map
-  // with plenty of road visible ahead, while staying clear of the bottom bar.
-  const ratio=isLandscapeRunningViewport()?0.46:0.56;
+  const ratio=isLandscapeRunningViewport()?0.12:0.25;
   const top=h>0?Math.round(h*ratio):0;
-  const bottom=isLandscapeRunningViewport()?54:12;
+  const bottom=isLandscapeRunningViewport()?48:0;
   try{map.setPadding({top,bottom,left:0,right:0})}catch{}
 }
 
@@ -2582,31 +2580,15 @@ function updateGpsMap(here,speedMps=null,heading=null,accuracy=999){
   const firstFix=!userMarker;
   const speed=Math.max(0,Number(speedMps)||0);
 
-  // Snap to road if within 35m of the active route geometry, and align heading with travel direction along the road
-  const snapInfo=projectGpsToRoute(here);
-  const isSnapped=snapInfo.snapped&&snapInfo.distance<=35;
-  const displayPos=isSnapped?snapInfo.snapped:here;
-
-  let movementHeading=null;
-  if(heading!==null&&heading!==undefined&&Number.isFinite(Number(heading))&&Number(heading)>=0&&speed>1.2){
-    movementHeading=Number(heading);
-  }else if(previousGpsPosition&&distanceM(previousGpsPosition,here)>6){
+  let candidateHeading=null;
+  if(heading!==null&&heading!==undefined&&Number.isFinite(Number(heading))&&Number(heading)>=0&&speed>1.5){
+    candidateHeading=Number(heading);
+  }else if(previousGpsPosition&&distanceM(previousGpsPosition,here)>12){
     const toRad=v=>v*Math.PI/180,lat1=toRad(previousGpsPosition.lat),lat2=toRad(here.lat);
     const dLon=toRad(here.lon-previousGpsPosition.lon);
     const y=Math.sin(dLon)*Math.cos(lat2);
     const x=Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dLon);
-    movementHeading=normalizeAngle(Math.atan2(y,x)*180/Math.PI);
-  }
-
-  let candidateHeading=movementHeading;
-  if(isSnapped&&Number.isFinite(snapInfo.bearing)){
-    if(movementHeading===null){
-      candidateHeading=snapInfo.bearing;
-    }else{
-      const diff=Math.abs(angleDifference(movementHeading,snapInfo.bearing));
-      // When traveling roughly with the road (not turning sharply off-route), lock cleanly to the road's travel direction
-      if(diff<65)candidateHeading=snapInfo.bearing;
-    }
+    candidateHeading=normalizeAngle(Math.atan2(y,x)*180/Math.PI);
   }
   if(candidateHeading!==null)smoothGpsHeading(candidateHeading);
   if(filteredGpsHeading!==null)lastGpsHeading=filteredGpsHeading;
@@ -2635,23 +2617,23 @@ function updateGpsMap(here,speedMps=null,heading=null,accuracy=999){
   }
 
   const desiredBearing=mapHeadingUp?(filteredGpsHeading??map.getBearing()):0;
-  const camera={center:[displayPos.lon,displayPos.lat],bearing:desiredBearing,pitch:map3dEnabled?55:0};
+  const camera={center:[here.lon,here.lat],bearing:desiredBearing,pitch:map3dEnabled?55:0};
   if(firstFix||desiredZoom===lastZoomBand)camera.zoom=desiredZoom;
 
-  userMarker.setLatLng([displayPos.lat,displayPos.lon]);
+  userMarker.setLatLng([here.lat,here.lon]);
 
-  const cameraDistance=lastMapCameraPosition?distanceM(displayPos,lastMapCameraPosition):Infinity;
+  const cameraDistance=lastMapCameraPosition?distanceM(here,lastMapCameraPosition):Infinity;
   const bearingDelta=Math.abs(angleDifference(map.getBearing(),desiredBearing));
   const shouldUpdateCamera=firstFix||
-    (now-lastMapCameraUpdateAt>=1500&&(cameraDistance>=6||(mapHeadingUp&&bearingDelta>=8)));
+    (now-lastMapCameraUpdateAt>=2500&&(cameraDistance>=10||(mapHeadingUp&&bearingDelta>=12)));
   if(firstFix){
     map.jumpTo(camera);
     lastMapCameraUpdateAt=now;
-    lastMapCameraPosition={...displayPos};
+    lastMapCameraPosition={...here};
   }else if(shouldUpdateCamera){
     const targetZoom=Object.prototype.hasOwnProperty.call(camera,'zoom')?camera.zoom:map.getZoom();
     map.easeTo({
-      center:[displayPos.lon,displayPos.lat],
+      center:[here.lon,here.lat],
       bearing:desiredBearing,
       pitch:camera.pitch,
       zoom:targetZoom,
@@ -2660,9 +2642,9 @@ function updateGpsMap(here,speedMps=null,heading=null,accuracy=999){
       essential:false
     });
     lastMapCameraUpdateAt=now;
-    lastMapCameraPosition={...displayPos};
+    lastMapCameraPosition={...here};
   }
-  updateNavigation(displayPos,firstFix);
+  updateNavigation(here,firstFix);
 }
 
 function updateRunMarkers(){
