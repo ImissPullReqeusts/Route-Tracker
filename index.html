@@ -2312,123 +2312,101 @@ function samplePolylineAlong(coords,maxMeters,fromEnd=false){
   return fromEnd?out.reverse():out;
 }
 function buildCurvedJunctionArrowSvg(geoCoords,centerCoord){
-  // Project incoming -> junction -> outgoing road coordinates into local SVG space
-  const lat0=centerCoord[1]*Math.PI/180,sx=111320*Math.cos(lat0),sy=111320;
-  const rawPts=geoCoords.map(c=>({x:(c[0]-centerCoord[0])*sx,y:-(c[1]-centerCoord[1])*sy}));
-  // Simplify nearly-collinear points
+  // Draw a long, road-following ribbon with an arrowhead. The route geometry
+  // determines the bends; the arrow is deliberately wider than the purple line.
+  if(!Array.isArray(geoCoords)||geoCoords.length<2)return null;
+  const lat0=Number(centerCoord[1])*Math.PI/180;
+  const sx=111320*Math.cos(lat0),sy=111320;
+  const rawPts=geoCoords.map(c=>({x:(Number(c[0])-Number(centerCoord[0]))*sx,y:-(Number(c[1])-Number(centerCoord[1]))*sy}));
   const pts=[rawPts[0]];
   for(let i=1;i<rawPts.length;i++){
     const prev=pts[pts.length-1];
-    if(Math.hypot(rawPts[i].x-prev.x,rawPts[i].y-prev.y)>=1.2)pts.push(rawPts[i]);
+    if(Math.hypot(rawPts[i].x-prev.x,rawPts[i].y-prev.y)>=0.65)pts.push(rawPts[i]);
   }
   if(pts.length<2)return null;
-  let maxExtent=16;
-  for(const p of pts){
-    maxExtent=Math.max(maxExtent,Math.abs(p.x)+14,Math.abs(p.y)+14);
-  }
-  const scale=31/maxExtent;
-  const sPts=pts.map(p=>({x:42+p.x*scale,y:42+p.y*scale}));
-  const tip=sPts[sPts.length-1];
-  const prevTip=sPts[sPts.length-2];
-  const dx=tip.x-prevTip.x,dy=tip.y-prevTip.y,len=Math.hypot(dx,dy)||1;
+  let maxExtent=1;
+  for(const p of pts)maxExtent=Math.max(maxExtent,Math.abs(p.x),Math.abs(p.y));
+  const size=144,center=size/2,padding=13;
+  const scale=(center-padding)/maxExtent;
+  const sPts=pts.map(p=>({x:center+p.x*scale,y:center+p.y*scale}));
+  const tip=sPts[sPts.length-1],prevTip=sPts[sPts.length-2];
+  let dx=tip.x-prevTip.x,dy=tip.y-prevTip.y,len=Math.hypot(dx,dy)||1;
   const ux=dx/len,uy=dy/len,px=-uy,py=ux;
-
-  // Build thick ribbon polygon along sPts stopping slightly before the arrowhead base
-  const headLen=14,headHalfW=11,shaftHalfW=4.6;
+  const headLen=25,headHalfW=17,shaftHalfW=6.2;
   const totalLen=sPts.reduce((acc,p,i)=>i?acc+Math.hypot(p.x-sPts[i-1].x,p.y-sPts[i-1].y):0,0);
-  const trimDist=Math.min(headLen*0.72,totalLen*0.45);
-  let shaftPts=[...sPts];
-  let remTrim=trimDist;
-  while(shaftPts.length>2&&remTrim>0){
+  const trimDist=Math.min(headLen*0.78,totalLen*0.42);
+  let shaftPts=sPts.map(p=>({...p})),remaining=trimDist;
+  while(shaftPts.length>2&&remaining>0){
     const last=shaftPts[shaftPts.length-1],before=shaftPts[shaftPts.length-2];
     const d=Math.hypot(last.x-before.x,last.y-before.y);
-    if(d<=remTrim){shaftPts.pop();remTrim-=d}
-    else{
-      const keep=(d-remTrim)/d;
-      shaftPts[shaftPts.length-1]={x:before.x+(last.x-before.x)*keep,y:before.y+(last.y-before.y)*keep};
-      remTrim=0;
-    }
+    if(d<=remaining){shaftPts.pop();remaining-=d;}
+    else{const keep=(d-remaining)/d;shaftPts[shaftPts.length-1]={x:before.x+(last.x-before.x)*keep,y:before.y+(last.y-before.y)*keep};remaining=0;}
   }
-  if(shaftPts.length===2){
-    const a=shaftPts[0],b=shaftPts[1],d=Math.hypot(b.x-a.x,b.y-a.y)||1;
-    if(d>trimDist){
-      const keep=(d-trimDist)/d;
-      shaftPts[1]={x:a.x+(b.x-a.x)*keep,y:a.y+(b.y-a.y)*keep};
-    }
-  }
-
-  const leftSide=[],rightSide=[];
+  if(shaftPts.length<2)return null;
+  const left=[],right=[];
   for(let i=0;i<shaftPts.length;i++){
-    const p=shaftPts[i];
-    let tx,ty;
-    if(i===0){tx=shaftPts[1].x-p.x;ty=shaftPts[1].y-p.y}
-    else if(i===shaftPts.length-1){tx=p.x-shaftPts[i-1].x;ty=p.y-shaftPts[i-1].y}
-    else{tx=shaftPts[i+1].x-shaftPts[i-1].x;ty=shaftPts[i+1].y-shaftPts[i-1].y}
-    const tl=Math.hypot(tx,ty)||1;
-    const nx=-ty/tl,ny=tx/tl;
-    leftSide.push(`${(p.x+nx*shaftHalfW).toFixed(1)},${(p.y+ny*shaftHalfW).toFixed(1)}`);
-    rightSide.unshift(`${(p.x-nx*shaftHalfW).toFixed(1)},${(p.y-ny*shaftHalfW).toFixed(1)}`);
+    const p=shaftPts[i];let tx,ty;
+    if(i===0){tx=shaftPts[1].x-p.x;ty=shaftPts[1].y-p.y;}
+    else if(i===shaftPts.length-1){tx=p.x-shaftPts[i-1].x;ty=p.y-shaftPts[i-1].y;}
+    else{tx=shaftPts[i+1].x-shaftPts[i-1].x;ty=shaftPts[i+1].y-shaftPts[i-1].y;}
+    const tl=Math.hypot(tx,ty)||1,nx=-ty/tl,ny=tx/tl;
+    left.push(`${(p.x+nx*shaftHalfW).toFixed(1)},${(p.y+ny*shaftHalfW).toFixed(1)}`);
+    right.unshift(`${(p.x-nx*shaftHalfW).toFixed(1)},${(p.y-ny*shaftHalfW).toFixed(1)}`);
   }
-
   const neck=shaftPts[shaftPts.length-1];
-  const tipPt={x:neck.x+ux*(headLen*0.85),y:neck.y+uy*(headLen*0.85)};
-  const headBase={x:tipPt.x-ux*headLen,y:tipPt.y-uy*headLen};
-  const wingL=`${(headBase.x+px*headHalfW).toFixed(1)},${(headBase.y+py*headHalfW).toFixed(1)}`;
-  const wingR=`${(headBase.x-px*headHalfW).toFixed(1)},${(headBase.y-py*headHalfW).toFixed(1)}`;
+  const tipPt={x:neck.x+ux*headLen*0.88,y:neck.y+uy*headLen*0.88};
+  const base={x:tipPt.x-ux*headLen,y:tipPt.y-uy*headLen};
+  const wingL=`${(base.x+px*headHalfW).toFixed(1)},${(base.y+py*headHalfW).toFixed(1)}`;
+  const wingR=`${(base.x-px*headHalfW).toFixed(1)},${(base.y-py*headHalfW).toFixed(1)}`;
   const neckL=`${(neck.x+px*shaftHalfW).toFixed(1)},${(neck.y+py*shaftHalfW).toFixed(1)}`;
   const neckR=`${(neck.x-px*shaftHalfW).toFixed(1)},${(neck.y-py*shaftHalfW).toFixed(1)}`;
-  const tipStr=`${tipPt.x.toFixed(1)},${tipPt.y.toFixed(1)}`;
-
-  const polyPoints=[...leftSide,neckL,wingL,tipStr,wingR,neckR,...rightSide].join(' ');
-  return `<svg viewBox="0 0 84 84" width="84" height="84" aria-hidden="true"><polygon points="${polyPoints}" fill="#b8bec6" stroke="#18202b" stroke-width="2.8" stroke-linejoin="round"/></svg>`;
+  const points=[...left,neckL,wingL,`${tipPt.x.toFixed(1)},${tipPt.y.toFixed(1)}`,wingR,neckR,...right].join(' ');
+  return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true"><polygon points="${points}" fill="#f7f8fa" stroke="#17212d" stroke-width="3.2" stroke-linejoin="round"/></svg>`;
 }
 function updateNextTurnMarker(step,maneuver,followingStep,incomingStep){
-  const m=step?.maneuver||{};
-  const type=m.type||'';
-  const mod=m.modifier||'';
-  const location=m.location;
-  // Show ONLY at intersections (kruispunten), exits, roundabouts, forks, or end-of-road junctions.
-  // Do NOT show on plain bends/curves ('new name', 'continue', or 'depart').
+  const m=step?.maneuver||{},type=m.type||'',mod=m.modifier||'',location=m.location;
   const isRoundabout=type==='roundabout'||type==='rotary'||type==='roundabout turn';
-  const isExitOrJunction=type==='off ramp'||type==='motorway exit'||type==='on ramp'||type==='ramp'||
-    type==='end of road'||type==='fork'||type==='merge'||isRoundabout;
+  const isExitOrJunction=type==='off ramp'||type==='motorway exit'||type==='on ramp'||type==='ramp'||type==='end of road'||type==='fork'||type==='merge'||isRoundabout;
   const isIntersectionTurn=type==='turn'&&mod!=='straight';
-  const shouldShow=(isExitOrJunction||isIntersectionTurn);
-  if(!shouldShow||!Array.isArray(location)||location.length<2||
-     !Number.isFinite(Number(location[0]))||!Number.isFinite(Number(location[1]))){
-    clearNextTurnMarker();return;
-  }
-
+  if(!(isExitOrJunction||isIntersectionTurn)||!Array.isArray(location)||location.length<2||!Number.isFinite(Number(location[0]))||!Number.isFinite(Number(location[1]))){clearNextTurnMarker();return;}
   const markerLocation=location.map(Number);
-  const outgoingStep=(isRoundabout&&followingStep?.geometry?.coordinates?.length>1)
-    ?followingStep:step;
-  const outCoords=(outgoingStep?.geometry?.coordinates||[]).filter(c=>Array.isArray(c)&&c.length>=2);
-  const inCoords=(incomingStep?.geometry?.coordinates||[]).filter(c=>Array.isArray(c)&&c.length>=2);
-
-  // Combine the incoming approach (~18m before the kruispunt/exit/roundabout) with the outgoing path (~22m after)
-  // so the arrow bends right through the junction just like the reference image.
-  const approachSeg=samplePolylineAlong(inCoords,18,true);
-  const departSeg=samplePolylineAlong(outCoords,22,false);
-  const combined=[];
-  if(approachSeg.length>1)combined.push(...approachSeg.slice(0,-1));
-  combined.push(markerLocation);
-  if(departSeg.length>1)combined.push(...departSeg.slice(1));
-
-  const svgHtml=buildCurvedJunctionArrowSvg(combined,markerLocation)||
-    '<svg viewBox="0 0 84 84" width="84" height="84" aria-hidden="true"><path d="M42 12 L60 33 L48.5 30.5 L48.5 68 L35.5 68 L35.5 30.5 L24 33 Z" fill="#b8bec6" stroke="#18202b" stroke-width="2.8" stroke-linejoin="round"/></svg>';
-
-  if(!nextTurnMarker){
-    const el=document.createElement('div');
-    el.className='map-marker next-turn-marker';
-    el.setAttribute('aria-hidden','true');
-    el.style.cssText='width:84px;height:84px;display:grid;place-items:center;pointer-events:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,0.45))';
-    el.innerHTML=svgHtml;
-    nextTurnMarker=new maplibregl.Marker({element:el,anchor:'center',rotationAlignment:'map',pitchAlignment:'map'})
-      .setLngLat(markerLocation).addTo(map);
+  const inCoords=(incomingStep?.geometry?.coordinates||[]).filter(c=>Array.isArray(c)&&c.length>=2&&Number.isFinite(Number(c[0]))&&Number.isFinite(Number(c[1])));
+  const outCoords=(step?.geometry?.coordinates||[]).filter(c=>Array.isArray(c)&&c.length>=2&&Number.isFinite(Number(c[0]))&&Number.isFinite(Number(c[1])));
+  const exitCoords=(followingStep?.geometry?.coordinates||[]).filter(c=>Array.isArray(c)&&c.length>=2&&Number.isFinite(Number(c[0]))&&Number.isFinite(Number(c[1])));
+  // Approach ribbon extends farther back than the previous tiny arrow.
+  const approach=samplePolylineAlong(inCoords,38,true);
+  let routeThrough=[];
+  if(isRoundabout){
+    // OSRM's roundabout step geometry contains the actual arc from entry to
+    // the selected exit. Keep that entire arc; never manufacture a full loop.
+    routeThrough=outCoords.length>1?outCoords:[markerLocation];
+    if(exitCoords.length>1){
+      const exitTail=samplePolylineAlong(exitCoords,38,false);
+      if(exitTail.length>1)routeThrough=[...routeThrough,...exitTail.slice(1)];
+    }
   }else{
-    nextTurnMarker.getElement().innerHTML=svgHtml;
-    nextTurnMarker.setLngLat(markerLocation);
+    // Ordinary junctions/ramp forks: use the outgoing road's real geometry.
+    const outgoing=outCoords.length>1?outCoords:exitCoords;
+    routeThrough=outgoing.length>1?samplePolylineAlong(outgoing,48,false):[markerLocation];
   }
+  const combined=[];
+  const append=(arr)=>{for(const c of arr){const prev=combined[combined.length-1];if(!prev||Math.abs(Number(prev[0])-Number(c[0]))>1e-8||Math.abs(Number(prev[1])-Number(c[1]))>1e-8)combined.push([Number(c[0]),Number(c[1])]);}};
+  if(approach.length>1)append(approach.slice(0,-1));
+  append([markerLocation]);
+  if(routeThrough.length>1){
+    // If the OSRM step starts at the junction, omit the duplicate start point.
+    const first=routeThrough[0];
+    const startsAtJunction=distanceM({lat:markerLocation[1],lon:markerLocation[0]},{lat:Number(first[1]),lon:Number(first[0])})<30;
+    append(startsAtJunction?routeThrough.slice(1):routeThrough);
+  }
+  const svgHtml=buildCurvedJunctionArrowSvg(combined,markerLocation);
+  if(!svgHtml){clearNextTurnMarker();return;}
+  if(!nextTurnMarker){
+    const el=document.createElement('div');el.className='map-marker next-turn-marker';el.setAttribute('aria-hidden','true');
+    el.style.cssText='width:144px;height:144px;display:grid;place-items:center;pointer-events:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,0.5))';
+    el.innerHTML=svgHtml;
+    nextTurnMarker=new maplibregl.Marker({element:el,anchor:'center',rotationAlignment:'map',pitchAlignment:'map'}).setLngLat(markerLocation).addTo(map);
+  }else{nextTurnMarker.getElement().innerHTML=svgHtml;nextTurnMarker.setLngLat(markerLocation);}
 }
 function clearNavLine(){
   clearNextTurnMarker();
