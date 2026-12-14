@@ -2448,6 +2448,39 @@ function setJunctionArrowGeometry(coords,state){
   };
   if(map.isStyleLoaded())apply();else map.once('idle',apply);
 }
+function outgoingArrowPath(step,junction){
+  // OSRM's step geometry can contain several points around the corner. Use
+  // those points only to determine the selected road's initial direction;
+  // draw a clean directional arrow instead of tracing the whole bend.
+  const coords=validRouteCoords(step?.geometry?.coordinates);
+  if(coords.length<2)return [];
+  let nearestIndex=0,nearestDistance=Infinity;
+  for(let i=0;i<coords.length;i++){
+    const d=distanceM({lat:coords[i][1],lon:coords[i][0]},
+                      {lat:junction[1],lon:junction[0]});
+    if(d<nearestDistance){nearestDistance=d;nearestIndex=i;}
+  }
+  if(nearestDistance>35)return [];
+  const forward=coords.slice(nearestIndex);
+  if(forward.length<2)return [];
+  // Sample far enough beyond the junction to avoid noisy tiny OSRM segments,
+  // but not so far that a later bend changes the indicated manoeuvre.
+  let travelled=0,sample=forward[1];
+  for(let i=1;i<forward.length;i++){
+    const a=forward[i-1],b=forward[i];
+    travelled+=distanceM({lat:a[1],lon:a[0]},{lat:b[1],lon:b[0]});
+    sample=b;
+    if(travelled>=10)break;
+  }
+  if(travelled<3)return [];
+  const bearing=bearingBetweenCoordinates(junction,sample)*Math.PI/180;
+  const east=Math.sin(bearing),north=Math.cos(bearing);
+  // Keep the arrow just beyond the junction and aligned to the first
+  // meaningful tangent of the selected outgoing road.
+  const start=offsetArrowCoordinate(junction,east*4,north*4);
+  const end=offsetArrowCoordinate(junction,east*30,north*30);
+  return [start,end];
+}
 function updateNextTurnMarker(step,maneuver,followingStep,incomingStep,targetKey){
   const m=step?.maneuver||{},type=m.type||'',modifier=m.modifier||'',location=m.location;
   if(!isArrowDecisionStep(step)||!Array.isArray(location)||location.length<2){clearNextTurnMarker();return;}
@@ -2458,29 +2491,17 @@ function updateNextTurnMarker(step,maneuver,followingStep,incomingStep,targetKey
      distanceM({lat:junctionArrowState.location[1],lon:junctionArrowState.location[0]},
                {lat:junction[1],lon:junction[0]})<30)return;
 
-  const turn=validRouteCoords(step?.geometry?.coordinates);
-  const exit=validRouteCoords(followingStep?.geometry?.coordinates);
   const roundabout=type==='roundabout'||type==='rotary'||type==='roundabout turn';
   let path;
   if(roundabout){
-    // Keep the real roundabout arc and selected exit; do not add the approach
-    // road, which creates a large bent elbow over the junction.
-    path=joinRouteCoords([
-      turn.length>1?turn:[],
-      exit.length>1?trimRouteCoords(exit,38,false):[]
-    ]);
-    if(path.length>2)path=trimRouteCoords(path,82,false);
+    const circle=validRouteCoords(step?.geometry?.coordinates);
+    const exit=validRouteCoords(followingStep?.geometry?.coordinates);
+    path=joinRouteCoords([circle,exit.length>1?trimRouteCoords(exit,28,false):[]]);
+    if(path.length>2)path=trimRouteCoords(path,68,false);
   }else{
-    // A turn arrow is a directional cue for the selected outgoing road.
-    // Including the incoming road makes the arrow itself bend around the
-    // corner, which is the distorted shape seen in the previous version.
-    const outgoing=turn.length>1?turn:exit;
-    path=outgoing.length>1?trimRouteCoords(outgoing,48,false):[];
+    path=outgoingArrowPath(step,junction);
   }
   if(path.length<2||routeCoordsLength(path)<8){clearNextTurnMarker();return;}
-  const first=path[0];
-  const distanceFromJunction=distanceM({lat:first[1],lon:first[0]},{lat:junction[1],lon:junction[0]});
-  if(distanceFromJunction>100){clearNextTurnMarker();return;}
   setJunctionArrowGeometry(path,{targetKey,type,modifier,location:junction});
 }
 function clearNavLine(){
