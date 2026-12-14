@@ -452,10 +452,8 @@ body[data-theme="dark"] .badge.smallstop{background:#374151;color:#d1d5db}
 .comparegrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .comparecell{padding:8px;background:var(--surface);border-radius:8px}
 .faster{color:var(--success-text);font-weight:700}
-.slower{color:#dc2626;font-weight:700}
-.same{color:#eab308;font-weight:800}
-body[data-theme="dark"] .slower{color:#f87171}
-body[data-theme="dark"] .same{color:#facc15}
+.slower{color:#b45309;font-weight:700}
+body[data-theme="dark"] .slower{color:#fbbf24}
 
 .historyleg{padding:6px 0;border-bottom:1px solid var(--border-subtle)}
 .historyleg strong{display:block}
@@ -1492,7 +1490,6 @@ map.on('style.load',()=>{
   if(map3dEnabled)map.setPitch(55);
   Object.entries(routeLayerCache).forEach(([kind,item])=>setMapRouteLayer(kind,item.geometry,item.style));
   refreshRouteOverlaysForTheme(document.body.dataset.theme||'light');
-  if(junctionArrowFeatureCache){try{ensureJunctionArrowLayers();map.getSource(JUNCTION_ARROW_SOURCE)?.setData(junctionArrowFeatureCache);map.moveLayer(JUNCTION_ARROW_LINE_CASING);map.moveLayer(JUNCTION_ARROW_LINE);map.moveLayer(JUNCTION_ARROW_HEAD)}catch(err){console.warn('Could not restore junction arrow:',err)}}
 });
 updateMapOrientationButton();update3dButton();updateLandscapeRunMode();
 
@@ -2284,225 +2281,132 @@ function completeNextSection(now=Date.now(),source='manual'){
 }
 
 function targetForActive(){if(!activeRun)return null;return activeRun.sequence[activeRun.nextCp]||null}
-const JUNCTION_ARROW_SOURCE='route-tracker-junction-arrow';
-const JUNCTION_ARROW_LINE_CASING='route-tracker-junction-arrow-line-casing';
-const JUNCTION_ARROW_LINE='route-tracker-junction-arrow-line';
-const JUNCTION_ARROW_HEAD='route-tracker-junction-arrow-head';
-let junctionArrowFeatureCache=null;
-let junctionArrowState=null;
 function clearNextTurnMarker(){
-  junctionArrowFeatureCache=null;
-  junctionArrowState=null;
-  nextTurnMarker=null;
-  try{
-    if(map.getLayer(JUNCTION_ARROW_HEAD))map.removeLayer(JUNCTION_ARROW_HEAD);
-    if(map.getLayer(JUNCTION_ARROW_LINE))map.removeLayer(JUNCTION_ARROW_LINE);
-    if(map.getLayer(JUNCTION_ARROW_LINE_CASING))map.removeLayer(JUNCTION_ARROW_LINE_CASING);
-    if(map.getSource(JUNCTION_ARROW_SOURCE))map.removeSource(JUNCTION_ARROW_SOURCE);
-  }catch(err){console.warn('Could not clear junction arrow layers:',err)}
+  if(nextTurnMarker){nextTurnMarker.remove();nextTurnMarker=null}
 }
-function validRouteCoords(coords){
-  return (Array.isArray(coords)?coords:[]).filter(c=>Array.isArray(c)&&c.length>=2&&
-    Number.isFinite(Number(c[0]))&&Number.isFinite(Number(c[1])))
-    .map(c=>[Number(c[0]),Number(c[1])]);
+function bearingBetweenCoordinates(a,b){
+  const toRad=v=>v*Math.PI/180,toDeg=v=>v*180/Math.PI;
+  const lon1=toRad(Number(a[0])),lat1=toRad(Number(a[1]));
+  const lon2=toRad(Number(b[0])),lat2=toRad(Number(b[1]));
+  const y=Math.sin(lon2-lon1)*Math.cos(lat2);
+  const x=Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(lon2-lon1);
+  return (toDeg(Math.atan2(y,x))+360)%360;
 }
-function hasRealJunctionChoice(step){
-  const location=step?.maneuver?.location;
-  if(!Array.isArray(location)||location.length<2)return false;
-  let nearest=null,nearestMeters=Infinity;
-  for(const intersection of (Array.isArray(step?.intersections)?step.intersections:[])){
-    const point=intersection?.location;
-    if(!Array.isArray(point)||point.length<2)continue;
-    const meters=distanceM({lat:Number(location[1]),lon:Number(location[0])},{lat:Number(point[1]),lon:Number(point[0])});
-    if(Number.isFinite(meters)&&meters<nearestMeters){nearest=intersection;nearestMeters=meters;}
-  }
-  if(!nearest||nearestMeters>30)return false;
-  const entries=Array.isArray(nearest.entry)?nearest.entry:[];
-  if(Number.isInteger(nearest.in)){
-    // The incoming road is not a choice. A real turn needs at least two
-    // available outgoing directions at this intersection.
-    let outgoing=0;
-    entries.forEach((available,index)=>{if(available===true&&index!==nearest.in)outgoing++;});
-    return outgoing>=2;
-  }
-  // Without an incoming index, be conservative: require at least three
-  // traversable bearings rather than mistaking a simple road bend for a turn.
-  return entries.filter(Boolean).length>=3;
-}
-function isArrowDecisionStep(step){
-  const type=step?.maneuver?.type||'';
-  const modifier=step?.maneuver?.modifier||'';
-  if(['roundabout','rotary','roundabout turn','off ramp','motorway exit','on ramp','ramp','end of road','fork','merge'].includes(type))return true;
-  return type==='turn'&&modifier!=='straight'&&hasRealJunctionChoice(step);
-}
-function findNextArrowDecision(steps,startIndex){
-  if(!Array.isArray(steps)||!steps.length)return null;
-  let distanceToManeuver=0;
-  for(let i=0;i<Math.max(0,startIndex);i++)distanceToManeuver+=Number(steps[i]?.distance)||0;
-  for(let i=Math.max(0,startIndex);i<steps.length;i++){
-    const step=steps[i];
-    if(isArrowDecisionStep(step))return {step,incomingStep:steps[i-1]||null,followingStep:steps[i+1]||null,distance:distanceToManeuver};
-    distanceToManeuver+=Number(step?.distance)||0;
-  }
-  return null;
-}
-function routeCoordsLength(coords){
-  let total=0;
-  for(let i=1;i<coords.length;i++)total+=distanceM(
-    {lat:coords[i-1][1],lon:coords[i-1][0]},
-    {lat:coords[i][1],lon:coords[i][0]}
-  );
-  return total;
-}
-function trimRouteCoords(coords,maxMeters,fromEnd=false){
-  if(coords.length<2)return coords.slice();
-  const pts=fromEnd?coords.slice().reverse():coords.slice();
-  const out=[pts[0]];let left=maxMeters;
+function samplePolylineAlong(coords,maxMeters,fromEnd=false){
+  if(!Array.isArray(coords)||coords.length<2)return [];
+  const pts=fromEnd?[...coords].reverse():coords.slice();
+  const out=[pts[0]];
+  let rem=maxMeters;
   for(let i=1;i<pts.length;i++){
     const a=pts[i-1],b=pts[i];
-    const len=distanceM({lat:a[1],lon:a[0]},{lat:b[1],lon:b[0]});
-    if(len<0.1)continue;
-    if(len>=left){const t=left/len;out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);break;}
-    out.push(b);left-=len;
+    const segM=distanceM({lat:a[1],lon:a[0]},{lat:b[1],lon:b[0]});
+    if(segM<0.1)continue;
+    if(segM>=rem){
+      const t=rem/segM;
+      out.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]);
+      break;
+    }
+    out.push(b);
+    rem-=segM;
   }
   return fromEnd?out.reverse():out;
 }
-function joinRouteCoords(parts){
-  const joined=[];
-  for(const rawPart of parts){
-    const part=validRouteCoords(rawPart);
-    if(!part.length)continue;
-    if(joined.length){
-      const tail=joined[joined.length-1],head=part[0];
-      const gap=distanceM({lat:tail[1],lon:tail[0]},{lat:head[1],lon:head[0]});
-      // A broken OSRM fragment must never become a diagonal shortcut.
-      if(gap>24)continue;
+function buildCurvedJunctionArrowSvg(geoCoords,centerCoord){
+  // Draw a long, road-following ribbon with an arrowhead. The route geometry
+  // determines the bends; the arrow is deliberately wider than the purple line.
+  if(!Array.isArray(geoCoords)||geoCoords.length<2)return null;
+  const lat0=Number(centerCoord[1])*Math.PI/180;
+  const sx=111320*Math.cos(lat0),sy=111320;
+  const rawPts=geoCoords.map(c=>({x:(Number(c[0])-Number(centerCoord[0]))*sx,y:-(Number(c[1])-Number(centerCoord[1]))*sy}));
+  const pts=[rawPts[0]];
+  for(let i=1;i<rawPts.length;i++){
+    const prev=pts[pts.length-1];
+    if(Math.hypot(rawPts[i].x-prev.x,rawPts[i].y-prev.y)>=0.65)pts.push(rawPts[i]);
+  }
+  if(pts.length<2)return null;
+  let maxExtent=1;
+  for(const p of pts)maxExtent=Math.max(maxExtent,Math.abs(p.x),Math.abs(p.y));
+  const size=144,center=size/2,padding=13;
+  const scale=(center-padding)/maxExtent;
+  const sPts=pts.map(p=>({x:center+p.x*scale,y:center+p.y*scale}));
+  const tip=sPts[sPts.length-1],prevTip=sPts[sPts.length-2];
+  let dx=tip.x-prevTip.x,dy=tip.y-prevTip.y,len=Math.hypot(dx,dy)||1;
+  const ux=dx/len,uy=dy/len,px=-uy,py=ux;
+  const headLen=25,headHalfW=17,shaftHalfW=6.2;
+  const totalLen=sPts.reduce((acc,p,i)=>i?acc+Math.hypot(p.x-sPts[i-1].x,p.y-sPts[i-1].y):0,0);
+  const trimDist=Math.min(headLen*0.78,totalLen*0.42);
+  let shaftPts=sPts.map(p=>({...p})),remaining=trimDist;
+  while(shaftPts.length>2&&remaining>0){
+    const last=shaftPts[shaftPts.length-1],before=shaftPts[shaftPts.length-2];
+    const d=Math.hypot(last.x-before.x,last.y-before.y);
+    if(d<=remaining){shaftPts.pop();remaining-=d;}
+    else{const keep=(d-remaining)/d;shaftPts[shaftPts.length-1]={x:before.x+(last.x-before.x)*keep,y:before.y+(last.y-before.y)*keep};remaining=0;}
+  }
+  if(shaftPts.length<2)return null;
+  const left=[],right=[];
+  for(let i=0;i<shaftPts.length;i++){
+    const p=shaftPts[i];let tx,ty;
+    if(i===0){tx=shaftPts[1].x-p.x;ty=shaftPts[1].y-p.y;}
+    else if(i===shaftPts.length-1){tx=p.x-shaftPts[i-1].x;ty=p.y-shaftPts[i-1].y;}
+    else{tx=shaftPts[i+1].x-shaftPts[i-1].x;ty=shaftPts[i+1].y-shaftPts[i-1].y;}
+    const tl=Math.hypot(tx,ty)||1,nx=-ty/tl,ny=tx/tl;
+    left.push(`${(p.x+nx*shaftHalfW).toFixed(1)},${(p.y+ny*shaftHalfW).toFixed(1)}`);
+    right.unshift(`${(p.x-nx*shaftHalfW).toFixed(1)},${(p.y-ny*shaftHalfW).toFixed(1)}`);
+  }
+  const neck=shaftPts[shaftPts.length-1];
+  const tipPt={x:neck.x+ux*headLen*0.88,y:neck.y+uy*headLen*0.88};
+  const base={x:tipPt.x-ux*headLen,y:tipPt.y-uy*headLen};
+  const wingL=`${(base.x+px*headHalfW).toFixed(1)},${(base.y+py*headHalfW).toFixed(1)}`;
+  const wingR=`${(base.x-px*headHalfW).toFixed(1)},${(base.y-py*headHalfW).toFixed(1)}`;
+  const neckL=`${(neck.x+px*shaftHalfW).toFixed(1)},${(neck.y+py*shaftHalfW).toFixed(1)}`;
+  const neckR=`${(neck.x-px*shaftHalfW).toFixed(1)},${(neck.y-py*shaftHalfW).toFixed(1)}`;
+  const points=[...left,neckL,wingL,`${tipPt.x.toFixed(1)},${tipPt.y.toFixed(1)}`,wingR,neckR,...right].join(' ');
+  return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true"><polygon points="${points}" fill="#f7f8fa" stroke="#17212d" stroke-width="3.2" stroke-linejoin="round"/></svg>`;
+}
+function updateNextTurnMarker(step,maneuver,followingStep,incomingStep){
+  const m=step?.maneuver||{},type=m.type||'',mod=m.modifier||'',location=m.location;
+  const isRoundabout=type==='roundabout'||type==='rotary'||type==='roundabout turn';
+  const isExitOrJunction=type==='off ramp'||type==='motorway exit'||type==='on ramp'||type==='ramp'||type==='end of road'||type==='fork'||type==='merge'||isRoundabout;
+  const isIntersectionTurn=type==='turn'&&mod!=='straight';
+  if(!(isExitOrJunction||isIntersectionTurn)||!Array.isArray(location)||location.length<2||!Number.isFinite(Number(location[0]))||!Number.isFinite(Number(location[1]))){clearNextTurnMarker();return;}
+  const markerLocation=location.map(Number);
+  const inCoords=(incomingStep?.geometry?.coordinates||[]).filter(c=>Array.isArray(c)&&c.length>=2&&Number.isFinite(Number(c[0]))&&Number.isFinite(Number(c[1])));
+  const outCoords=(step?.geometry?.coordinates||[]).filter(c=>Array.isArray(c)&&c.length>=2&&Number.isFinite(Number(c[0]))&&Number.isFinite(Number(c[1])));
+  const exitCoords=(followingStep?.geometry?.coordinates||[]).filter(c=>Array.isArray(c)&&c.length>=2&&Number.isFinite(Number(c[0]))&&Number.isFinite(Number(c[1])));
+  // Approach ribbon extends farther back than the previous tiny arrow.
+  const approach=samplePolylineAlong(inCoords,38,true);
+  let routeThrough=[];
+  if(isRoundabout){
+    // OSRM's roundabout step geometry contains the actual arc from entry to
+    // the selected exit. Keep that entire arc; never manufacture a full loop.
+    routeThrough=outCoords.length>1?outCoords:[markerLocation];
+    if(exitCoords.length>1){
+      const exitTail=samplePolylineAlong(exitCoords,38,false);
+      if(exitTail.length>1)routeThrough=[...routeThrough,...exitTail.slice(1)];
     }
-    for(const c of part){
-      const prev=joined[joined.length-1];
-      if(!prev){joined.push(c);continue;}
-      const gap=distanceM({lat:prev[1],lon:prev[0]},{lat:c[1],lon:c[0]});
-      if(gap>1)joined.push(c);
-    }
-  }
-  return joined;
-}
-function bearingBetweenCoordinates(a,b){
-  const rad=v=>v*Math.PI/180,deg=v=>v*180/Math.PI;
-  const lon1=rad(a[0]),lat1=rad(a[1]),lon2=rad(b[0]),lat2=rad(b[1]);
-  const y=Math.sin(lon2-lon1)*Math.cos(lat2);
-  const x=Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(lon2-lon1);
-  return (deg(Math.atan2(y,x))+360)%360;
-}
-function ensureJunctionArrowLayers(){
-  if(!map.isStyleLoaded())return false;
-  if(!map.getSource(JUNCTION_ARROW_SOURCE))map.addSource(JUNCTION_ARROW_SOURCE,{
-    type:'geojson',data:junctionArrowFeatureCache||{type:'FeatureCollection',features:[]}
-  });
-  if(!map.getLayer(JUNCTION_ARROW_LINE_CASING))map.addLayer({
-    id:JUNCTION_ARROW_LINE_CASING,type:'line',source:JUNCTION_ARROW_SOURCE,filter:['==',['geometry-type'],'LineString'],
-    layout:{'line-cap':'round','line-join':'round'},
-    paint:{'line-color':'#17212d','line-width':['interpolate',['linear'],['zoom'],11,8,15,12,19,16],'line-opacity':0.96}
-  });
-  if(!map.getLayer(JUNCTION_ARROW_LINE))map.addLayer({
-    id:JUNCTION_ARROW_LINE,type:'line',source:JUNCTION_ARROW_SOURCE,filter:['==',['geometry-type'],'LineString'],
-    layout:{'line-cap':'round','line-join':'round'},
-    paint:{'line-color':'#f8fafc','line-width':['interpolate',['linear'],['zoom'],11,4.5,15,7,19,10],'line-opacity':1}
-  });
-  if(!map.getLayer(JUNCTION_ARROW_HEAD))map.addLayer({
-    id:JUNCTION_ARROW_HEAD,type:'fill',source:JUNCTION_ARROW_SOURCE,filter:['==',['geometry-type'],'Polygon'],
-    paint:{'fill-color':'#f8fafc','fill-outline-color':'#17212d','fill-opacity':1}
-  });
-  return true;
-}
-function offsetArrowCoordinate(origin,eastMeters,northMeters){
-  const latRad=origin[1]*Math.PI/180;
-  const metersPerLon=111320*Math.max(0.15,Math.cos(latRad));
-  return [origin[0]+eastMeters/metersPerLon,origin[1]+northMeters/111320];
-}
-function buildArrowHead(tip,previous){
-  const bearing=bearingBetweenCoordinates(previous,tip)*Math.PI/180;
-  const forwardEast=Math.sin(bearing),forwardNorth=Math.cos(bearing);
-  const sideEast=Math.cos(bearing),sideNorth=-Math.sin(bearing);
-  const base=offsetArrowCoordinate(tip,-forwardEast*10,-forwardNorth*10);
-  const left=offsetArrowCoordinate(base,sideEast*5,sideNorth*5);
-  const right=offsetArrowCoordinate(base,-sideEast*5,-sideNorth*5);
-  return [tip,left,right,tip];
-}
-function setJunctionArrowGeometry(coords,state){
-  if(!Array.isArray(coords)||coords.length<2){clearNextTurnMarker();return;}
-  const clean=validRouteCoords(coords);
-  if(clean.length<2||routeCoordsLength(clean)<8){clearNextTurnMarker();return;}
-  const a=clean[clean.length-2],b=clean[clean.length-1];
-  const bearing=bearingBetweenCoordinates(a,b);
-  junctionArrowState={...state,bearing};
-  junctionArrowFeatureCache={type:'FeatureCollection',features:[
-    {type:'Feature',properties:{kind:'ribbon'},geometry:{type:'LineString',coordinates:clean}},
-    {type:'Feature',properties:{kind:'head'},geometry:{type:'Polygon',coordinates:[buildArrowHead(b,a)]}}
-  ]};
-  const apply=()=>{
-    if(!ensureJunctionArrowLayers())return;
-    const source=map.getSource(JUNCTION_ARROW_SOURCE);
-    if(source)source.setData(junctionArrowFeatureCache);
-    try{map.moveLayer(JUNCTION_ARROW_LINE_CASING);map.moveLayer(JUNCTION_ARROW_LINE);map.moveLayer(JUNCTION_ARROW_HEAD)}catch{}
-  };
-  if(map.isStyleLoaded())apply();else map.once('idle',apply);
-}
-function outgoingArrowPath(step,junction){
-  // OSRM's step geometry can contain several points around the corner. Use
-  // those points only to determine the selected road's initial direction;
-  // draw a clean directional arrow instead of tracing the whole bend.
-  const coords=validRouteCoords(step?.geometry?.coordinates);
-  if(coords.length<2)return [];
-  let nearestIndex=0,nearestDistance=Infinity;
-  for(let i=0;i<coords.length;i++){
-    const d=distanceM({lat:coords[i][1],lon:coords[i][0]},
-                      {lat:junction[1],lon:junction[0]});
-    if(d<nearestDistance){nearestDistance=d;nearestIndex=i;}
-  }
-  if(nearestDistance>35)return [];
-  const forward=coords.slice(nearestIndex);
-  if(forward.length<2)return [];
-  // Sample far enough beyond the junction to avoid noisy tiny OSRM segments,
-  // but not so far that a later bend changes the indicated manoeuvre.
-  let travelled=0,sample=forward[1];
-  for(let i=1;i<forward.length;i++){
-    const a=forward[i-1],b=forward[i];
-    travelled+=distanceM({lat:a[1],lon:a[0]},{lat:b[1],lon:b[0]});
-    sample=b;
-    if(travelled>=10)break;
-  }
-  if(travelled<3)return [];
-  const bearing=bearingBetweenCoordinates(junction,sample)*Math.PI/180;
-  const east=Math.sin(bearing),north=Math.cos(bearing);
-  // Keep the arrow just beyond the junction and aligned to the first
-  // meaningful tangent of the selected outgoing road.
-  const start=offsetArrowCoordinate(junction,east*4,north*4);
-  const end=offsetArrowCoordinate(junction,east*30,north*30);
-  return [start,end];
-}
-function updateNextTurnMarker(step,maneuver,followingStep,incomingStep,targetKey){
-  const m=step?.maneuver||{},type=m.type||'',modifier=m.modifier||'',location=m.location;
-  if(!isArrowDecisionStep(step)||!Array.isArray(location)||location.length<2){clearNextTurnMarker();return;}
-  const junction=[Number(location[0]),Number(location[1])];
-  if(!junction.every(Number.isFinite)){clearNextTurnMarker();return;}
-  if(junctionArrowState&&junctionArrowState.targetKey===targetKey&&
-     junctionArrowState.type===type&&junctionArrowState.modifier===modifier&&
-     distanceM({lat:junctionArrowState.location[1],lon:junctionArrowState.location[0]},
-               {lat:junction[1],lon:junction[0]})<30)return;
-
-  const roundabout=type==='roundabout'||type==='rotary'||type==='roundabout turn';
-  let path;
-  if(roundabout){
-    const circle=validRouteCoords(step?.geometry?.coordinates);
-    const exit=validRouteCoords(followingStep?.geometry?.coordinates);
-    path=joinRouteCoords([circle,exit.length>1?trimRouteCoords(exit,28,false):[]]);
-    if(path.length>2)path=trimRouteCoords(path,68,false);
   }else{
-    path=outgoingArrowPath(step,junction);
+    // Ordinary junctions/ramp forks: use the outgoing road's real geometry.
+    const outgoing=outCoords.length>1?outCoords:exitCoords;
+    routeThrough=outgoing.length>1?samplePolylineAlong(outgoing,48,false):[markerLocation];
   }
-  if(path.length<2||routeCoordsLength(path)<8){clearNextTurnMarker();return;}
-  setJunctionArrowGeometry(path,{targetKey,type,modifier,location:junction});
+  const combined=[];
+  const append=(arr)=>{for(const c of arr){const prev=combined[combined.length-1];if(!prev||Math.abs(Number(prev[0])-Number(c[0]))>1e-8||Math.abs(Number(prev[1])-Number(c[1]))>1e-8)combined.push([Number(c[0]),Number(c[1])]);}};
+  if(approach.length>1)append(approach.slice(0,-1));
+  append([markerLocation]);
+  if(routeThrough.length>1){
+    // If the OSRM step starts at the junction, omit the duplicate start point.
+    const first=routeThrough[0];
+    const startsAtJunction=distanceM({lat:markerLocation[1],lon:markerLocation[0]},{lat:Number(first[1]),lon:Number(first[0])})<30;
+    append(startsAtJunction?routeThrough.slice(1):routeThrough);
+  }
+  const svgHtml=buildCurvedJunctionArrowSvg(combined,markerLocation);
+  if(!svgHtml){clearNextTurnMarker();return;}
+  if(!nextTurnMarker){
+    const el=document.createElement('div');el.className='map-marker next-turn-marker';el.setAttribute('aria-hidden','true');
+    el.style.cssText='width:144px;height:144px;display:grid;place-items:center;pointer-events:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,0.5))';
+    el.innerHTML=svgHtml;
+    nextTurnMarker=new maplibregl.Marker({element:el,anchor:'center',rotationAlignment:'map',pitchAlignment:'map'}).setLngLat(markerLocation).addTo(map);
+  }else{nextTurnMarker.getElement().innerHTML=svgHtml;nextTurnMarker.setLngLat(markerLocation);}
 }
 function clearNavLine(){
   clearNextTurnMarker();
@@ -2532,25 +2436,31 @@ function averageHistoricalSection(history,from,to){
   return samples.length?samples.reduce((sum,value)=>sum+value,0)/samples.length:null;
 }
 function updateRunPace(history,d){
-  const targets=[$('etaPace'),$('etaPaceStandalone')].filter(Boolean);
-  const setState=(state)=>targets.forEach(el=>{
-    el.textContent=state==='none'?'—':'●';
-    el.className='run-eta-value'+(state==='none'?'':' '+state);
-    el.title=state==='none'?'':(d.etaCompareTitle||'Compared with previous route sections');
-    el.setAttribute('aria-label',state==='faster'?'Faster than average':state==='same'?'About the same as average':state==='slower'?'Slower than average':'No pace comparison available');
-  });
-  if(!activeRun||!activeRun.legs.length){setState('none');return;}
+  const el=$('etaPace');
+  if(!activeRun || !activeRun.legs.length){
+    el.textContent='—';el.title='';el.className='run-eta-value';return
+  }
   let actual=0,expected=0,count=0;
   activeRun.legs.forEach(leg=>{
     const avg=averageHistoricalSection(history,leg.from,leg.to);
     if(avg===null)return;
     actual+=Number(leg.duration)||0;expected+=avg;count++;
   });
-  if(!count){setState('none');return;}
+  if(!count){
+    el.textContent='—';el.title='';el.className='run-eta-value';
+    return;
+  }
   const delta=actual-expected;
-  // Treat tiny differences as effectively equal; real-world timing is noisy.
-  const tolerance=Math.max(5000,expected*0.01);
-  setState(delta < -tolerance ? 'faster' : delta > tolerance ? 'slower' : 'same');
+  if(Math.abs(delta)<1000){
+    el.textContent=d.etaOnAverage||'On average';
+    el.title=(d.etaCompareTitle||'Compared across {count} completed section(s)').replace('{count}',count);
+    el.className='run-eta-value';
+    return;
+  }
+  const faster=delta<0;
+  el.textContent=`${fmt(Math.abs(delta))} ${faster?(d.etaFaster||'faster'):(d.etaSlower||'slower')}`;
+  el.className='run-eta-value '+(faster?'faster':'slower');
+  el.title=(d.etaCompareTitle||'Compared across {count} completed section(s)').replace('{count}',count);
 }
 function updateRunEta(){
   const d=dict();
@@ -2815,9 +2725,8 @@ function updateNavigation(here,force){
   }
   const coords=`${here.lon},${here.lat};${target.lon},${target.lat}`;
   const snapRadius=Math.round(Math.max(45,Math.min(100,lastGpsAccuracy*2)));
-  // Do not force OSRM to snap to the phone's instantaneous heading. Near
-  // junctions that can select the wrong branch and invent false instructions.
-  const snapParams=`overview=full&geometries=geojson&steps=true&radiuses=${snapRadius};`;
+  const movingHeading=(lastGpsSpeed>2.8&&filteredGpsHeading!==null&&Number.isFinite(Number(filteredGpsHeading)))?Math.round(Number(filteredGpsHeading)):null;
+  const snapParams=`overview=full&geometries=geojson&steps=true&radiuses=${snapRadius};`+(movingHeading!==null?`&bearings=${movingHeading},60;`:'');
   fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?${snapParams}`)
     .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
     .then(d=>{
@@ -2831,12 +2740,7 @@ function updateNavigation(here,force){
       const followingStep=nextStepIndex>=0?steps[nextStepIndex+1]:null;
       const approach=nextStep===depart?(Number(route.distance)||0):(Number(depart?.distance)||0);
       const maneuver=maneuverPresentation(nextStep,approach,followingStep,depart);
-      const arrowDecision=findNextArrowDecision(steps,Math.max(0,nextStepIndex));
-      if(arrowDecision){
-        updateNextTurnMarker(arrowDecision.step,null,arrowDecision.followingStep,arrowDecision.incomingStep,targetKey);
-      }else{
-        clearNextTurnMarker();
-      }
+      updateNextTurnMarker(nextStep,maneuver,followingStep,depart);
       const roadMeters=Number(route.distance)||0;
       activeRun.liveToNextMeters=roadMeters;
       activeRun.liveToNextAt=Date.now();
