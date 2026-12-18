@@ -223,6 +223,9 @@ body[data-theme="dark"] #navManeuverIcon{background:#1e4770;color:#7dd3fc}
 }
 #runPanel{scroll-margin-top:10px}
 .timer-heading-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#gpsStatus{margin-left:auto;font-size:.72rem;font-weight:800;line-height:1;padding:4px 7px;border-radius:7px;background:var(--surface-muted);color:var(--text-muted);white-space:nowrap}
+#gpsStatus.gps-ok{background:rgba(22,163,74,.15);color:#16a34a}
+#gpsStatus.gps-error{background:rgba(220,38,38,.13);color:#dc2626}
 .run-timer-main h2{margin:0 0 6px;font-size:1.05rem}
 .landscape-theme-toggle{display:none}
 #timer{font-size:1.65rem;font-weight:800;font-variant-numeric:tabular-nums}
@@ -232,14 +235,14 @@ body[data-theme="dark"] #navManeuverIcon{background:#1e4770;color:#7dd3fc}
 #activeRunControls{
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:7px;
-  margin-top:9px;
+  gap:6px;
+  margin-top:8px;
 }
 #activeRunControls button{
   min-width:0;
   width:100%;
-  padding:9px 8px;
-  min-height:40px;
+  padding:7px 6px;
+  min-height:36px;
   font-size:clamp(12px,3.2cqi,14px);
   line-height:1.2;
   white-space:normal;
@@ -273,11 +276,12 @@ body.run-active #checkpoint:disabled{
 .btn-label-short{display:none}
 @container (max-width:255px){
   #activeRunControls{gap:5px}
-  #activeRunControls button{padding:7px 5px;min-height:36px;font-size:12px}
+  #activeRunControls button{padding:6px 4px;min-height:34px;font-size:12px}
   .btn-label-full{display:none}
   .btn-label-short{display:inline}
 }
 @container (max-width:240px){
+  #checkpoint{font-size:11px;min-height:34px;padding:6px 4px}
   #navManeuverIcon{width:40px;height:40px;flex-basis:40px;font-size:1.35rem}
   #navDistance{font-size:1.15rem}
   #runEta{grid-template-columns:repeat(2,minmax(0,1fr))!important}
@@ -452,8 +456,10 @@ body[data-theme="dark"] .badge.smallstop{background:#374151;color:#d1d5db}
 .comparegrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .comparecell{padding:8px;background:var(--surface);border-radius:8px}
 .faster{color:var(--success-text);font-weight:700}
-.slower{color:#b45309;font-weight:700}
-body[data-theme="dark"] .slower{color:#fbbf24}
+.slower{color:#dc2626;font-weight:800}
+.same{color:#eab308;font-weight:800}
+body[data-theme="dark"] .slower{color:#f87171}
+body[data-theme="dark"] .same{color:#facc15}
 
 .historyleg{padding:6px 0;border-bottom:1px solid var(--border-subtle)}
 .historyleg strong{display:block}
@@ -546,9 +552,9 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
     backdrop-filter:blur(9px);
     min-width:0;
     min-height:0;
-    max-width:85vw;
-    max-height:calc(100dvh - 64px);
-    overflow:auto;
+    max-width:none;
+    max-height:none;
+    height:auto; min-height:0; overflow:auto;
     touch-action:pan-y;
   }
 
@@ -562,24 +568,30 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
     padding:10px 12px;
   }
   body.landscape-running .run-timer-main h2{font-size:14px;line-height:1.2;margin:0}
+  /* Keep the GPS ✓ / ✕ badge visible beside the title, clear of the A/lock tools. */
+  body.landscape-running #runPanel .timer-heading-row{padding-right:44px;min-width:0}
+  body.landscape-running #runPanel #gpsStatus{font-size:10px;padding:3px 5px;flex:0 0 auto}
   body.landscape-running #timer{font-size:clamp(24px,3.2vw,34px);line-height:1.12;margin-top:3px}
   body.landscape-running .landscape-theme-toggle{display:none!important}
+  /* The GPS badge already shows active/inactive; keep verbose status messages
+     out of the compact driving panel so they cannot push the controls off-screen. */
+  body.landscape-running #status{display:none!important}
 
   body.landscape-running #status{
     font-size:12px;
     line-height:1.25;
     color:var(--landscape-panel-muted);
     margin:5px 0;
-    display:-webkit-box;
-    -webkit-line-clamp:2;
-    -webkit-box-orient:vertical;
-    overflow:hidden;
+    display:block;
+    overflow:visible;
   }
   body.landscape-running #activeRunControls{
     display:grid;
     grid-template-columns:repeat(2,minmax(0,1fr));
-    gap:6px;
-    margin-top:7px;
+    gap:5px;
+    margin-top:6px;
+    min-width:0;
+    width:100%;
   }
   body.landscape-running #activeRunControls button{
     font-size:clamp(12px,3.4cqi,13.5px);
@@ -587,7 +599,24 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
     padding:7px 8px;
     min-height:36px;
   }
-  body.landscape-running #checkpoint{grid-column:1/-1}
+  body.landscape-running #checkpoint{
+    grid-column:1/-1;
+    min-width:0;
+    min-height:30px;
+    padding:5px 7px;
+    font-size:clamp(10px,4.2cqi,13px);
+    line-height:1.1;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  body.landscape-running #activeRunControls button{
+    min-width:0;
+    max-width:100%;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    word-break:normal;
+  }
 
   /* Full-width bottom dock for the progress bar & interactive checkpoint nodes */
   body.landscape-running .route-progress-footer{
@@ -612,7 +641,7 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
   body.landscape-running .progress-wrap{height:7px}
 
   body.landscape-running .floating-info-panel{
-    display:block;position:absolute;z-index:7;
+    display:block;position:absolute;z-index:7;height:auto!important;min-height:0;
     min-width:0;max-width:48vw;
     padding:9px 11px;border:1px solid var(--landscape-panel-border);
     border-radius:12px;background:var(--landscape-panel-bg);
@@ -621,12 +650,14 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
   }
   body.landscape-running .info-panel-label{color:var(--landscape-panel-muted);font-size:10px}
   body.landscape-running #nextAddressPanel{left:8px;top:calc(8px + 178px);width:clamp(190px,29vw,280px)}
-  body.landscape-running #nextDistancePanel{left:8px;top:calc(8px + 265px);width:clamp(118px,16vw,160px)}
+  body.landscape-running #nextDistancePanel{left:8px;top:250px;width:clamp(118px,16vw,160px)}
   body.landscape-running #finishDistancePanel{right:8px;top:8px;width:clamp(118px,16vw,160px)}
   body.landscape-running #arrivalPanel{right:8px;top:82px;width:clamp(118px,16vw,160px)}
+  body.landscape-running #nextArrivalPanel{left:clamp(176px,22vw,210px);top:250px;width:clamp(104px,12vw,132px);padding:7px 9px}
   body.landscape-running #pacePanel{right:8px;top:156px;width:clamp(118px,16vw,160px)}
   body.landscape-running #nextCheckpointKm{font-size:clamp(18px,2vw,24px)}
   body.landscape-running #navRemainingStandalone,
+  body.landscape-running #etaNextStandalone,
   body.landscape-running #etaFinishStandalone,
   body.landscape-running #etaPaceStandalone{font-size:clamp(17px,1.9vw,23px)}
   body.landscape-running #runEta{display:none!important}
@@ -649,9 +680,10 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
     color:var(--landscape-panel-muted);
     margin-bottom:5px;
     padding-right:28px;
-    white-space:nowrap;
-    overflow:hidden;
-    text-overflow:ellipsis;
+    white-space:normal;
+    overflow:visible;
+    text-overflow:clip;
+    overflow-wrap:anywhere;
   }
   body.landscape-running #navManeuver{
     gap:clamp(8px,3cqi,12px);
@@ -673,10 +705,8 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
     line-height:1.24;
     min-height:0;
     overflow-wrap:break-word;
-    display:-webkit-box;
-    -webkit-line-clamp:2;
-    -webkit-box-orient:vertical;
-    overflow:hidden;
+    display:block;
+    overflow:visible;
   }
   body.landscape-running #navInstruction.is-compact{
     font-size:clamp(12px,4cqi,15px);
@@ -772,7 +802,7 @@ body:not(.landscape-running) .panel-resize-handle{display:none!important}
 #navTitleLandscape{font-size:clamp(9px,5.2cqi,18px);font-weight:800;line-height:1.18;overflow-wrap:anywhere}
 
 .info-panel-label{font-size:10px;font-weight:800;letter-spacing:.045em;color:var(--text-subtle);margin-bottom:4px}
-#nextCheckpointKm,#navRemainingStandalone,#etaFinishStandalone,#etaPaceStandalone{font-size:clamp(18px,2vw,25px);font-weight:850;line-height:1.15;font-variant-numeric:tabular-nums}
+#nextCheckpointKm,#navRemainingStandalone,#etaNextStandalone,#etaFinishStandalone,#etaPaceStandalone{font-size:clamp(18px,2vw,25px);font-weight:850;line-height:1.15;font-variant-numeric:tabular-nums}
 
 /* In landscape, each floating panel becomes its own sizing container. Text follows
    the panel's width (not the phone's screen width), so resizing works both ways. */
@@ -790,6 +820,7 @@ body:not(.landscape-running) .panel-resize-handle{display:none!important}
   }
   body.landscape-running #nextCheckpointKm,
   body.landscape-running #navRemainingStandalone,
+  body.landscape-running #etaNextStandalone,
   body.landscape-running #etaFinishStandalone,
   body.landscape-running #etaPaceStandalone{
     font-size:clamp(10px,15cqi,25px);line-height:1.12;
@@ -805,6 +836,32 @@ body:not(.landscape-running) .panel-resize-handle{display:none!important}
   body.landscape-running #navCard #navDistance{font-size:clamp(13px,10cqi,28px)}
   body.landscape-running #navCard #navInstruction{font-size:clamp(9px,5.7cqi,17px)}
   body.landscape-running #navCard #navRoadDistance{font-size:clamp(8px,4.2cqi,12.5px)}
+}
+
+/* Compact controls and content-driven panel sizing. */
+@media (orientation:landscape){
+ body.landscape-running .panel-custom-tools{gap:3px;align-items:center}
+ body.landscape-running .panel-text-size{pointer-events:auto;width:18px;height:18px;min-height:18px;padding:0;border:0;border-radius:5px;background:rgba(23,43,69,.38);color:inherit;font-size:10px;line-height:1;font-weight:800;box-shadow:none;opacity:.72}
+ body.landscape-running .panel-floating .panel-lock{margin:0}
+ body.landscape-running .panel-floating{box-sizing:border-box}
+ body.landscape-running .panel-floating{max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;box-sizing:border-box;overflow:auto!important}
+ body.landscape-running .panel-floating .info-panel-label{
+   display:block;font-size:10px!important;line-height:1.15!important;
+   font-weight:700;letter-spacing:.035em;opacity:.78;
+   white-space:normal;overflow-wrap:anywhere;max-width:100%;
+ }
+ body.landscape-running .panel-floating #navTitleLandscape,
+ body.landscape-running .panel-floating #nextCheckpointKm,
+ body.landscape-running .panel-floating #etaNextStandalone,
+ body.landscape-running .panel-floating #navRemainingStandalone,
+ body.landscape-running .panel-floating #etaFinishStandalone,
+ body.landscape-running .panel-floating #etaPaceStandalone{
+   font-size:calc(1em * var(--panel-text-scale,1))!important;
+   overflow-wrap:anywhere;white-space:normal;max-width:100%;
+ }
+ body.landscape-running .panel-floating #navTitleLandscape{padding-right:30px}
+ body.landscape-running .panel-floating #navInstruction{display:block;-webkit-line-clamp:unset;overflow-wrap:anywhere;white-space:normal;min-width:0;max-width:100%}
+ body.landscape-running #runPanel,body.landscape-running #navCard{height:auto;min-height:0;max-height:none;overflow:auto}
 }
 </style>
 </head>
@@ -869,6 +926,7 @@ body:not(.landscape-running) .panel-resize-handle{display:none!important}
     </div>
 
     <div id="nextAddressPanel" class="floating-info-panel"><div class="info-panel-label" data-i18n-label="nextAddress">NEXT ADDRESS</div><div id="navTitleLandscape">Next checkpoint: —</div></div>
+    <div id="nextArrivalPanel" class="floating-info-panel"><div class="info-panel-label" data-i18n-label="nextArrival">NEXT ETA</div><div id="etaNextStandalone">—</div></div>
     <div id="nextDistancePanel" class="floating-info-panel"><div class="info-panel-label" data-i18n-label="nextDistance">KM TO NEXT CHECKPOINT</div><div id="nextCheckpointKm">—</div></div>
     <div id="finishDistancePanel" class="floating-info-panel"><div class="info-panel-label" data-i18n-label="finishDistance">KM TO FINISH</div><div id="navRemainingStandalone">—</div></div>
     <div id="arrivalPanel" class="floating-info-panel"><div class="info-panel-label" data-i18n-label="arrival">ARRIVAL TIME</div><div id="etaFinishStandalone">—</div></div>
@@ -879,6 +937,7 @@ body:not(.landscape-running) .panel-resize-handle{display:none!important}
         <div class="run-timer-main">
           <div class="timer-heading-row">
             <h2 data-i18n="timing">Route timer</h2>
+            <span id="gpsStatus" class="gps-error" role="status" aria-label="GPS inactive">GPS ✕</span>
             <button id="landscapeThemeToggle" class="landscape-theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">🌙</button>
           </div>
           <div id="timer">00:00:00</div>
@@ -1166,7 +1225,7 @@ function fitPanelTexts(){
   if(timerEl)fitTextToBox(timerEl,landscape?32:33,18);
   document.querySelectorAll('#runEta .run-eta-value').forEach(el=>fitTextToBox(el,landscape?14.5:15.5,10.5));
   if(landscape)fitFloatingPanelText();
-  else document.querySelectorAll('#navInstruction,#navDistance,#navTitle,#timer,#navRoadDistance,#status,#activeRunControls button,#navTitleLandscape,#nextCheckpointKm,#navRemainingStandalone,#etaFinishStandalone,#etaPaceStandalone,.info-panel-label').forEach(el=>{el.style.removeProperty('font-size');el.style.removeProperty('line-height');el.style.removeProperty('white-space');el.style.removeProperty('overflow-wrap');el.style.removeProperty('min-height')});
+  else document.querySelectorAll('#navInstruction,#navDistance,#navTitle,#timer,#navRoadDistance,#status,#activeRunControls button,#navTitleLandscape,#nextCheckpointKm,#navRemainingStandalone,#etaNextStandalone,#etaFinishStandalone,#etaPaceStandalone,.info-panel-label').forEach(el=>{el.style.removeProperty('font-size');el.style.removeProperty('line-height');el.style.removeProperty('white-space');el.style.removeProperty('overflow-wrap');el.style.removeProperty('min-height')});
 }
 
 // Scale each landscape panel's important text from BOTH its width and height.
@@ -1176,6 +1235,7 @@ function fitFloatingPanelText(){
   const specs={
     nextAddressPanel:[['.info-panel-label',10,8,11],['#navTitleLandscape',15,10,23]],
     nextDistancePanel:[['.info-panel-label',10,8,11],['#nextCheckpointKm',23,12,31]],
+    nextArrivalPanel:[['.info-panel-label',10,8,11],['#etaNextStandalone',23,12,31]],
     finishDistancePanel:[['.info-panel-label',10,8,11],['#navRemainingStandalone',23,12,31]],
     arrivalPanel:[['.info-panel-label',10,8,11],['#etaFinishStandalone',23,12,31]],
     pacePanel:[['.info-panel-label',10,8,11],['#etaPaceStandalone',22,11,29]],
@@ -1205,9 +1265,11 @@ function fitFloatingPanelText(){
     });
     // Buttons scale gently, but never below a practical touch target.
     if(id==='runPanel')panel.querySelectorAll('#activeRunControls button').forEach(btn=>{
-      const fs=Math.max(10,Math.min(15,12*scale));
+      const fs=Math.max(9,Math.min(13.5,11.5*scale));
       btn.style.fontSize=fs.toFixed(1)+'px';
-      btn.style.minHeight=Math.max(30,Math.min(42,36*scale))+'px';
+      btn.style.minHeight=Math.max(27,Math.min(36,32*scale))+'px';
+      btn.style.maxWidth='100%';
+      btn.style.minWidth='0';
     });
   });
 }
@@ -1218,7 +1280,7 @@ function applyNavTextScale(){
   const len=el.textContent.trim().length;
   el.classList.toggle('is-compact',len>34&&len<=58);
   el.classList.toggle('is-very-compact',len>58);
-  requestAnimationFrame(fitPanelTexts);
+  // CSS handles wrapping; avoid repeated font-fitting during live instruction updates.
 }
 
 function applyLanguage(){
@@ -1227,11 +1289,11 @@ function applyLanguage(){
   $('languageSelect').value=lang;
   const set=(id,key)=>{const el=$(id);if(el&&d[key])el.textContent=d[key]};
   const panelLabels={
-    en:{nextAddress:'NEXT ADDRESS',nextDistance:'KM TO NEXT CHECKPOINT',finishDistance:'KM TO FINISH',arrival:'ARRIVAL TIME',pace:'PACE'},
-    nl:{nextAddress:'VOLGEND ADRES',nextDistance:'KM TOT VOLGEND CHECKPOINT',finishDistance:'KM TOT EINDE',arrival:'AANKOMSTTIJD',pace:'TEMPO'},
-    es:{nextAddress:'PRÓXIMA DIRECCIÓN',nextDistance:'KM AL SIGUIENTE PUNTO',finishDistance:'KM HASTA EL FINAL',arrival:'HORA DE LLEGADA',pace:'RITMO'},
-    de:{nextAddress:'NÄCHSTE ADRESSE',nextDistance:'KM BIS ZUM NÄCHSTEN PUNKT',finishDistance:'KM BIS ZUM ZIEL',arrival:'ANKUNFTSZEIT',pace:'TEMPO'},
-    fr:{nextAddress:'PROCHAINE ADRESSE',nextDistance:'KM JUSQU’AU PROCHAIN POINT',finishDistance:'KM JUSQU’À L’ARRIVÉE',arrival:'HEURE D’ARRIVÉE',pace:'RYTHME'}
+    en:{nextAddress:'NEXT ADDRESS',nextDistance:'TO NEXT CP',finishDistance:'KM TO FINISH',arrival:'ROUTE DONE',nextArrival:'NEXT ETA',pace:'PACE'},
+    nl:{nextAddress:'VOLGEND ADRES',nextDistance:'TOT VOLG. CP',finishDistance:'KM TOT EINDE',arrival:'ROUTE KLAAR',nextArrival:'ETA VOLGEND PUNT',pace:'TEMPO'},
+    es:{nextAddress:'PRÓXIMA DIRECCIÓN',nextDistance:'AL SIG. PUNTO',finishDistance:'KM HASTA EL FINAL',arrival:'RUTA TERMINADA',nextArrival:'ETA PRÓXIMO PUNTO',pace:'RITMO'},
+    de:{nextAddress:'NÄCHSTE ADRESSE',nextDistance:'BIS NÄCHST. PKT',finishDistance:'KM BIS ZUM ZIEL',arrival:'ROUTE FERTIG',nextArrival:'ETA NÄCHSTER PUNKT',pace:'TEMPO'},
+    fr:{nextAddress:'PROCHAINE ADRESSE',nextDistance:'JUSQU’AU PROCH. PT',finishDistance:'KM JUSQU’À L’ARRIVÉE',arrival:'ITINÉRAIRE TERMINÉ',nextArrival:'ETA PROCHAIN POINT',pace:'RYTHME'}
   }[lang];
   if(panelLabels)document.querySelectorAll('[data-i18n-label]').forEach(el=>{
     const key=el.dataset.i18nLabel;
@@ -2452,13 +2514,14 @@ function updateRunPace(history,d){
   }
   const delta=actual-expected;
   if(Math.abs(delta)<1000){
-    el.textContent=d.etaOnAverage||'On average';
+    el.textContent='●';
+    el.className='run-eta-value same';
     el.title=(d.etaCompareTitle||'Compared across {count} completed section(s)').replace('{count}',count);
     el.className='run-eta-value';
     return;
   }
   const faster=delta<0;
-  el.textContent=`${fmt(Math.abs(delta))} ${faster?(d.etaFaster||'faster'):(d.etaSlower||'slower')}`;
+  el.textContent='●';
   el.className='run-eta-value '+(faster?'faster':'slower');
   el.title=(d.etaCompareTitle||'Compared across {count} completed section(s)').replace('{count}',count);
 }
@@ -2698,7 +2761,7 @@ function updateNavigation(here,force){
     return;
   }
   if(!here||!Number.isFinite(Number(here.lat))||!Number.isFinite(Number(here.lon))){
-    $('navTitle').textContent=`Next: ${nextLabel(target)}`;
+    $('navTitle').textContent=nextLabel(target);
     $('navManeuverIcon').textContent='↑';
     $('navDistance').textContent='Waiting for GPS…';
     $('navInstruction').textContent='Continue along the route';
@@ -2706,7 +2769,7 @@ function updateNavigation(here,force){
     $('navRoadDistance').textContent='';
     return;
   }
-  $('navTitle').textContent=`Next: ${nextLabel(target)}`;
+  $('navTitle').textContent=nextLabel(target);
   const now=Date.now();
   const targetKey=`${activeRun.nextCp}:${target.lat.toFixed(6)}:${target.lon.toFixed(6)}`;
   const moved=navLastOrigin?distanceM(here,navLastOrigin):Infinity;
@@ -2792,17 +2855,26 @@ function resetRunMap(){
   document.querySelectorAll('#stops .groupbox').forEach(el=>el.classList.remove('area-completed','area-current'));
 }
 
+function setGpsIndicator(active){
+  const el=$('gpsStatus');if(!el)return;
+  el.textContent=active?'GPS ✓':'GPS ✕';
+  el.classList.toggle('gps-ok',!!active);el.classList.toggle('gps-error',!active);
+  el.setAttribute('aria-label',active?'GPS active':'GPS inactive');
+}
+
 function startGps(){
-  if(!navigator.geolocation){$('status').textContent='GPS unavailable; use manual buttons.';return}
+  setGpsIndicator(false);
+  if(!navigator.geolocation){setGpsIndicator(false);return}
   if(gpsWatch!==null)navigator.geolocation.clearWatch(gpsWatch);
   gpsWatch=navigator.geolocation.watchPosition(pos=>{
+    setGpsIndicator(true);
     if(!activeRun||activeRun.pausedAt)return;
     const item=activeRun.sequence[activeRun.nextCp];
     if(!item)return;
     const here={lat:pos.coords.latitude,lon:pos.coords.longitude},radius=Number(item.radiusMeters)||25;
     const now=Date.now(),accuracy=Number(pos.coords.accuracy)||999;
     if(accuracy>80){
-      $('status').textContent=`GPS accuracy is too low (${Math.round(accuracy)} m). Waiting for a better fix…`;
+      setGpsIndicator(false);
       return;
     }
     const projection=projectGpsToRoute(here);
@@ -2852,7 +2924,7 @@ function startGps(){
       completeNextSection(Date.now(),'gps');
     }
   },err=>{
-    $('status').textContent='GPS permission/location unavailable. Use the manual arrival button. '+err.message;
+    setGpsIndicator(false);
   },{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
 }
 
@@ -2989,7 +3061,7 @@ $('startRun').onclick=async()=>{
     updateRunEta();
   },1000);
   updateProgress();renderComparison();updateRunMarkers();updateRunEta();renderTimelineNodes();
-  $('navTitle').textContent=`Next: ${nextLabel(seq[1])}`;
+  $('navTitle').textContent=nextLabel(seq[1]);
   $('navManeuverIcon').textContent='↑';
   $('navDistance').textContent='Waiting for GPS…';
   $('navInstruction').textContent='Directions will appear here.';
@@ -3008,7 +3080,8 @@ $('pauseRun').onclick=()=>{
     if(gpsWatch!==null){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null}
     $('pauseRun').textContent=d.resume||'Resume';
     $('checkpoint').disabled=true;
-    $('status').textContent='Run paused · timer and GPS detection stopped';
+    setGpsIndicator(false);
+    $('status').textContent='Run paused';
     updateRunEta();
   }else{
     const now=Date.now(),pauseDuration=now-activeRun.pausedAt;
@@ -3018,7 +3091,7 @@ $('pauseRun').onclick=()=>{
     activeRun.pausedAt=null;
     $('pauseRun').textContent=d.pause||'Pause';
     $('checkpoint').disabled=false;
-    $('status').textContent='Run resumed · GPS detection active';
+    $('status').textContent='Run resumed';
     updateRunEta();
     requestScreenWakeLock();
     startGps();
@@ -3282,7 +3355,7 @@ function download(name,content,type){
 // Floating landscape panels: drag from any non-control area, resize, and lock independently.
 function setupFloatingLandscapePanels(){
   const mapHost=$('map')?.parentElement;
-  const panels=[{id:'runPanel'},{id:'navCard'},{id:'nextAddressPanel'},{id:'nextDistancePanel'},{id:'finishDistancePanel'},{id:'arrivalPanel'},{id:'pacePanel'}];
+  const panels=[{id:'runPanel'},{id:'navCard'},{id:'nextAddressPanel'},{id:'nextDistancePanel'},{id:'finishDistancePanel'},{id:'nextArrivalPanel'},{id:'arrivalPanel'},{id:'pacePanel'}];
   const storageKey='rct_landscape_panel_layout_v1';
   let saved={};
   try{saved=JSON.parse(localStorage.getItem(storageKey)||'{}')||{}}catch{}
@@ -3302,6 +3375,10 @@ function setupFloatingLandscapePanels(){
 
     const tools=document.createElement('div');
     tools.className='panel-custom-tools';
+    const textSize=document.createElement('button');
+    textSize.type='button'; textSize.className='panel-text-size'; textSize.textContent='A';
+    textSize.title='Change text size'; textSize.setAttribute('aria-label','Change text size');
+    tools.append(textSize);
     const lock=document.createElement('button');
     lock.type='button';
     lock.className='panel-lock';
@@ -3317,6 +3394,10 @@ function setupFloatingLandscapePanels(){
 
     const state=saved[cfg.id]||{};
     state.locked=state.locked!==false;
+    state.textScale=Number(state.textScale)||1;
+    const applyTextScale=()=>{panel.style.setProperty('--panel-text-scale',String(state.textScale));panel.classList.toggle('panel-text-large',state.textScale>1.05);};
+    textSize.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();bringToFront();state.textScale=state.textScale>=1.25?0.9:state.textScale+0.15;if(state.textScale>1.25)state.textScale=0.9;saved[cfg.id]=state;applyTextScale();save();requestAnimationFrame(fitFloatingPanelText)});
+    applyTextScale();
 
     function updateLock(){
       panel.classList.toggle('is-locked',state.locked);
@@ -3326,7 +3407,7 @@ function setupFloatingLandscapePanels(){
       lock.setAttribute('aria-label',lock.title);
     }
     lock.addEventListener('click',e=>{
-      e.preventDefault();e.stopPropagation();
+      e.preventDefault();e.stopPropagation();bringToFront();
       state.locked=!state.locked;
       saved[cfg.id]=state;
       updateLock();save();
@@ -3335,20 +3416,30 @@ function setupFloatingLandscapePanels(){
     function applySaved(){
       if(!isLandscape()||!state.position){clearPresentationLayout(panel);return}
       const pos=state.position;
-      const w=Math.max(10,Math.min(52,Number(pos.w)||38));
+      const w=Math.max(0.5,Math.min(100,Number(pos.w)||38));
       const x=Math.max(0,Math.min(100-w,Number(pos.x)||0));
-      const y=Math.max(0,Math.min(72,Number(pos.y)||0));
+      const savedY=Math.max(0,Math.min(100,Number(pos.y)||0));
+      const y=cfg.id==='nextArrivalPanel'?Math.min(70,savedY):savedY;
       panel.style.left=x+'%';
       panel.style.top=y+'%';
       panel.style.right='auto';
       panel.style.bottom='auto';
       panel.style.width=w+'%';
-      panel.style.height=pos.h?Math.max(8,Math.min(82,Number(pos.h)))+'%':'';
+      panel.style.height=Number(pos.h)>0?(Math.min(100,Number(pos.h))+'%'):'auto';
+      panel.style.maxWidth='none';
+      panel.style.maxHeight='none';
+      panel.style.overflow='auto';
     }
     applySaved();updateLock();panelRefreshers.push(applySaved);
 
+    function bringToFront(){
+      panels.forEach(other=>{const el=$(other.id);if(el)el.style.zIndex='7'});
+      panel.style.zIndex='50';
+    }
     function beginInteraction(e){
-      if(state.locked||!isLandscape())return;
+      if(!isLandscape())return;
+      bringToFront();
+      if(state.locked)return;
       if(e.target.closest('button,a,input,select,textarea,[contenteditable="true"],.panel-resize-handle'))return;
       e.preventDefault();e.stopPropagation();
       const host=mapHost||panel.parentElement,hr=host.getBoundingClientRect(),r=panel.getBoundingClientRect();
@@ -3376,8 +3467,8 @@ function setupFloatingLandscapePanels(){
           position:{
             x:Math.max(0,Math.min(100,(r2.left-hr.left)/hr.width*100)),
             y:Math.max(0,Math.min(100,(r2.top-hr.top)/hr.height*100)),
-            w:Math.max(10,Math.min(52,r2.width/hr.width*100)),
-            h:Math.max(8,Math.min(82,r2.height/hr.height*100))
+            w:Math.max(0.5,Math.min(100,r2.width/hr.width*100)),
+            h:null
           }
         };
         Object.assign(state,saved[cfg.id]);
@@ -3390,24 +3481,28 @@ function setupFloatingLandscapePanels(){
     panel.addEventListener('pointerdown',beginInteraction);
 
     resize.addEventListener('pointerdown',e=>{
-      if(state.locked||!isLandscape())return;
+      if(!isLandscape())return;
+      bringToFront();
+      if(state.locked)return;
       e.preventDefault();e.stopPropagation();
       const host=mapHost||panel.parentElement,hr=host.getBoundingClientRect(),r=panel.getBoundingClientRect();
-      const maxBottomOffset=58;
       const start={x:e.clientX,y:e.clientY,w:r.width,h:r.height,left:r.left-hr.left,top:r.top-hr.top};
       const move=ev=>{
         if(ev.pointerId!==e.pointerId)return;
         ev.preventDefault();
-        const w=Math.max(100,Math.min(hr.width*0.52,start.w+ev.clientX-start.x));
-        const h=Math.max(48,Math.min(hr.height-maxBottomOffset-start.top,start.h+ev.clientY-start.y));
-        const left=Math.max(0,Math.min(hr.width-w,start.left));
-        const top=Math.max(0,Math.min(hr.height-h-maxBottomOffset,start.top));
-        panel.style.left=(left/hr.width*100)+'%';
-        panel.style.top=(top/hr.height*100)+'%';
+        const availableW=Math.max(1,hr.width-start.left);
+        const availableH=Math.max(1,hr.height-start.top);
+        const w=Math.max(1,Math.min(availableW,start.w+ev.clientX-start.x));
+        const h=Math.max(1,Math.min(availableH,start.h+ev.clientY-start.y));
+        panel.style.left=(start.left/hr.width*100)+'%';
+        panel.style.top=(start.top/hr.height*100)+'%';
         panel.style.right='auto';
         panel.style.bottom='auto';
-        panel.style.width=(w/hr.width*100)+'%';
-        panel.style.height=(h/hr.height*100)+'%';
+        panel.style.width=w+'px';
+        panel.style.height=h+'px';
+        panel.style.maxWidth='none';
+        panel.style.maxHeight='none';
+        panel.style.overflow='auto';
       };
       const finish=ev=>{
         if(ev.pointerId!==e.pointerId)return;
@@ -3420,8 +3515,8 @@ function setupFloatingLandscapePanels(){
           position:{
             x:Math.max(0,Math.min(100,(r2.left-hr.left)/hr.width*100)),
             y:Math.max(0,Math.min(100,(r2.top-hr.top)/hr.height*100)),
-            w:Math.max(10,Math.min(52,r2.width/hr.width*100)),
-            h:Math.max(8,Math.min(82,r2.height/hr.height*100))
+            w:Math.max(0.1,Math.min(100,r2.width/hr.width*100)),
+            h:Math.max(0.1,Math.min(100,r2.height/hr.height*100))
           }
         };
         Object.assign(state,saved[cfg.id]);
@@ -3436,10 +3531,8 @@ function setupFloatingLandscapePanels(){
   save();
   window.addEventListener('rct-layout-mode-change',()=>{panelRefreshers.forEach(refresh=>refresh());requestAnimationFrame(()=>{fitPanelTexts();fitFloatingPanelText()})});
   window.addEventListener('resize',()=>{panelRefreshers.forEach(refresh=>refresh());requestAnimationFrame(()=>{fitPanelTexts();fitFloatingPanelText()})});
-  if(typeof ResizeObserver!=='undefined'){
-    const ro=new ResizeObserver(()=>{requestAnimationFrame(()=>{fitPanelTexts();fitFloatingPanelText()})});
-    panels.forEach(cfg=>{const el=$(cfg.id);if(el)ro.observe(el)});
-  }
+  // No ResizeObserver text-fitting loop here. Panel contents wrap naturally,
+  // and their font sizes remain stable while the user resizes a panel.
 }
 setupFloatingLandscapePanels();
 
@@ -3448,6 +3541,7 @@ function syncFloatingInfoPanels(){
   const copy=(from,to)=>{const a=$(from),b=$(to);if(a&&b)b.textContent=a.textContent||'—'};
   copy('navTitle','navTitleLandscape');
   copy('navRemaining','navRemainingStandalone');
+  copy('etaNext','etaNextStandalone');
   copy('etaFinish','etaFinishStandalone');
   copy('etaPace','etaPaceStandalone');
   const distanceText=$('navRoadDistance')?.textContent||'';
@@ -3463,7 +3557,7 @@ function syncFloatingInfoPanels(){
   else $('nextCheckpointKm').textContent='—';
 }
 const floatingInfoObserver=new MutationObserver(syncFloatingInfoPanels);
-['navTitle','navRemaining','etaFinish','etaPace','navRoadDistance','navDistance'].forEach(id=>{const el=$(id);if(el)floatingInfoObserver.observe(el,{childList:true,subtree:true,characterData:true})});
+['navTitle','navRemaining','etaNext','etaFinish','etaPace','navRoadDistance','navDistance'].forEach(id=>{const el=$(id);if(el)floatingInfoObserver.observe(el,{childList:true,subtree:true,characterData:true})});
 syncFloatingInfoPanels();
 
 const initialLang=new URLSearchParams(location.search).get('lang');
