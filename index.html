@@ -893,6 +893,71 @@ body.run-active #checkpoint{min-height:58px}
 .gps-arrow{width:44px;height:44px;transition:transform .35s linear;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))}
 .gps-arrow svg{display:block}
 @media (prefers-reduced-motion:reduce){.gps-arrow{transition:none}}
+
+/* v3: landscape panel tools never cover text; unlocked panels clip so tools/handle stay put */
+body.landscape-running .panel-custom-tools{position:sticky;float:right;top:0;right:auto;margin:0 0 2px 6px;gap:3px;z-index:8}
+body.landscape-running .panel-text-size,body.landscape-running .panel-lock{width:22px;height:22px;min-height:22px;font-size:11px}
+body.landscape-running .panel-floating.is-unlocked .panel-lock{width:24px;height:24px;min-height:24px}
+body.landscape-running .panel-floating.is-unlocked{overflow:hidden!important}
+body.landscape-running .panel-resize-handle{width:30px;height:30px;font-size:15px;right:2px;bottom:2px}
+body.landscape-running .floating-info-panel .info-panel-label,body.landscape-running #navTitleLandscape{padding-right:0}
+body:not(.landscape-running) #runEta .run-eta-value.faster{color:#86efac}
+body:not(.landscape-running) #runEta .run-eta-value.slower{color:#fca5a5}
+body:not(.landscape-running) #runEta .run-eta-value.same{color:#fde047}
+
+/* ===== v4: fixed layouts (no drag/lock/resize), scales with screen via --u ===== */
+.panel-custom-tools,.panel-resize-handle{display:none!important}
+body.landscape-running{--u:min(1dvh,.5vw);--lw:clamp(200px,34vw,310px);--sw:clamp(240px,36vw,360px);--wa:calc((var(--sw) - 10px)/3);--wb:calc((var(--sw) - 5px)/2);--th:calc(var(--u)*12);--base:calc(var(--u)*14.5 + 12px)}
+body.landscape-running :is(#nextAddressPanel,#nextDistancePanel,#finishDistancePanel,#nextArrivalPanel,#arrivalPanel,#pacePanel){position:absolute!important;top:auto!important;left:auto!important;height:var(--th)!important;box-sizing:border-box;margin:0!important;padding:4px 8px!important;display:flex!important;flex-direction:column;justify-content:center;overflow:hidden!important;border-radius:12px;outline:0!important}
+body.landscape-running #nextAddressPanel{right:8px!important;width:var(--sw)!important;height:calc(var(--u)*15)!important;bottom:calc(var(--base) + 2*var(--th) + 10px)!important}
+body.landscape-running #nextDistancePanel{right:calc(8px + 2*var(--wa) + 10px)!important;width:var(--wa)!important;bottom:calc(var(--base) + var(--th) + 5px)!important}
+body.landscape-running #finishDistancePanel{right:calc(8px + var(--wa) + 5px)!important;width:var(--wa)!important;bottom:calc(var(--base) + var(--th) + 5px)!important}
+body.landscape-running #pacePanel{right:8px!important;width:var(--wa)!important;bottom:calc(var(--base) + var(--th) + 5px)!important}
+body.landscape-running #nextArrivalPanel{right:calc(8px + var(--wb) + 5px)!important;width:var(--wb)!important;bottom:var(--base)!important}
+body.landscape-running #arrivalPanel{right:8px!important;width:var(--wb)!important;bottom:var(--base)!important}
+body.landscape-running :is(#nextAddressPanel,#nextDistancePanel,#finishDistancePanel,#nextArrivalPanel,#arrivalPanel,#pacePanel) .info-panel-label{font-size:max(8.5px,calc(var(--u)*2.5))!important;line-height:1.15!important;margin:0 0 1px!important;padding:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.landscape-running :is(#nextCheckpointKm,#navRemainingStandalone,#etaNextStandalone,#etaFinishStandalone,#etaPaceStandalone){font-size:max(14px,calc(var(--u)*5.4))!important;line-height:1.1!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.landscape-running #navTitleLandscape{font-size:max(12px,calc(var(--u)*4.2))!important;line-height:1.12!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal!important;padding:0!important}
+body.landscape-running #navCard{position:absolute!important;top:8px!important;left:8px!important;width:var(--lw)!important;height:calc(var(--u)*30)!important;box-sizing:border-box;overflow:hidden!important;padding:6px 8px!important;background:var(--sign)!important;color:#fff!important;border:0!important;outline:0!important}
+body.landscape-running #runEta{display:none!important}
+body.landscape-running #navManeuverIcon{width:calc(var(--u)*13)!important;height:calc(var(--u)*13)!important;flex:none!important;background:rgba(255,255,255,.14)!important;color:#fff!important}
+body.landscape-running #navCard #navDistance{font-size:max(20px,calc(var(--u)*7.6))!important;line-height:1.05!important;color:#fff!important}
+body.landscape-running #navCard #navInstruction{font-size:max(12px,calc(var(--u)*4))!important;line-height:1.18!important;color:#fff!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+body.landscape-running #navCard #navRoadDistance{font-size:max(10px,calc(var(--u)*3))!important;margin-top:3px!important;padding:0!important;color:var(--sign-dim)!important}
+body.landscape-running #runPanel{top:calc(8px + var(--u)*30 + 6px)!important;left:8px!important;width:var(--lw)!important;height:auto!important;padding:6px 8px!important;overflow:hidden!important;outline:0!important}
+body.landscape-running #runPanel .run-timer-main h2{font-size:max(10px,calc(var(--u)*3.2))!important}
+body.landscape-running #runPanel #timer{font-size:max(24px,calc(var(--u)*9))!important;line-height:1.05!important;margin:0!important}
+body.landscape-running #runPanel #activeRunControls{gap:4px!important;margin-top:4px!important}
+body.landscape-running #runPanel #activeRunControls button{min-height:calc(var(--u)*8.5)!important;font-size:max(11px,calc(var(--u)*3.2))!important;padding:3px 6px!important}
+body.landscape-running #runPanel #checkpoint{min-height:calc(var(--u)*9.5)!important;font-size:max(11px,calc(var(--u)*3.3))!important;white-space:normal!important;line-height:1.12!important}
+/* portrait while running: one fixed screen = nav, map (takes the slack), timer + buttons, progress */
+body.run-active:not(.landscape-running){overflow:hidden}
+body.run-active:not(.landscape-running) .map-panel{position:fixed;inset:0;z-index:1200;width:auto;max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;background:var(--bg);padding:max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom));gap:8px;overflow:hidden}
+body.run-active:not(.landscape-running) .map-panel #map{flex:1 1 0;height:auto;min-height:140px;border-radius:14px}
+body.run-active:not(.landscape-running) #navCard{flex:none;margin:0;padding:10px 12px}
+body.run-active:not(.landscape-running) #navManeuverIcon{width:60px;height:60px;flex-basis:60px}
+body.run-active:not(.landscape-running) #navDistance{font-size:1.8rem}
+body.run-active:not(.landscape-running) #runEta{gap:2px 12px;margin-top:6px;padding-top:6px}
+body.run-active:not(.landscape-running) #runPanel{flex:none;margin:0;padding:8px 10px}
+body.run-active:not(.landscape-running) #runPanel #timer{font-size:2rem;line-height:1.05}
+body.run-active:not(.landscape-running) :is(#status,#runComparison,#timingHint,#startRun,.map-panel>p){display:none!important}
+body.run-active:not(.landscape-running) #activeRunControls{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+body.run-active:not(.landscape-running) #checkpoint{grid-column:1/-1;min-height:52px}
+body.run-active:not(.landscape-running) .route-progress-footer{flex:none;margin:0;position:static}
+
+/* ===== v5: tighter landscape - left stack hugs content, stats form one instrument cluster ===== */
+#leftStack{display:contents}
+body.landscape-running{--lw:clamp(190px,30vw,270px);--th:calc(var(--u)*11);--wa:calc(var(--sw)/3);--wb:calc(var(--sw)/2);--base:calc(var(--u)*14.5 + 10px)}
+body.landscape-running #leftStack{position:absolute;top:8px;left:8px;width:var(--lw);display:flex;flex-direction:column;gap:5px;z-index:6}
+body.landscape-running #leftStack>#navCard,body.landscape-running #leftStack>#runPanel{position:static!important;width:auto!important;height:auto!important;top:auto!important;left:auto!important;margin:0!important}
+body.landscape-running #navManeuverIcon{width:calc(var(--u)*11)!important;height:calc(var(--u)*11)!important}
+body.landscape-running :is(#nextAddressPanel,#nextDistancePanel,#finishDistancePanel,#nextArrivalPanel,#arrivalPanel,#pacePanel){height:var(--th)!important;border:0!important;border-radius:0!important;box-shadow:inset -1px 0 var(--landscape-panel-border),inset 0 -1px var(--landscape-panel-border)!important}
+body.landscape-running #nextAddressPanel{height:calc(var(--u)*14)!important;bottom:calc(var(--base) + 2*var(--th))!important;border-radius:14px 14px 0 0!important}
+body.landscape-running #nextDistancePanel{right:calc(8px + 2*var(--wa))!important;bottom:calc(var(--base) + var(--th))!important}
+body.landscape-running #finishDistancePanel{right:calc(8px + var(--wa))!important;bottom:calc(var(--base) + var(--th))!important}
+body.landscape-running #pacePanel{bottom:calc(var(--base) + var(--th))!important}
+body.landscape-running #nextArrivalPanel{right:calc(8px + var(--wb))!important;border-radius:0 0 0 14px!important}
+body.landscape-running #arrivalPanel{border-radius:0 0 14px 0!important}
 </style>
 </head>
 <body>
@@ -1261,7 +1326,7 @@ function fitPanelTexts(){
 // Scale each landscape panel's important text from BOTH its width and height.
 // A fit pass then trims the font only when the actual content would overflow.
 function fitFloatingPanelText(){
-  if(!document.body.classList.contains('landscape-running'))return;
+  return;
   const specs={
     nextAddressPanel:[['.info-panel-label',10,8,11],['#navTitleLandscape',15,10,23]],
     nextDistancePanel:[['.info-panel-label',10,8,11],['#nextCheckpointKm',23,12,31]],
@@ -1270,7 +1335,7 @@ function fitFloatingPanelText(){
     arrivalPanel:[['.info-panel-label',10,8,11],['#etaFinishStandalone',23,12,31]],
     pacePanel:[['.info-panel-label',10,8,11],['#etaPaceStandalone',22,11,29]],
     runPanel:[['.run-timer-main h2',14,10,18],['#timer',31,18,42],['#status',12,9,15]],
-    navCard:[['#navTitleLandscape',14,10,20],['#navDistance',24,15,34],['#navInstruction',16,11,22],['#navRoadDistance',12,9,15]]
+    navCard:[['#navTitleLandscape',14,10,20],['#navDistance',19,12,26],['#navInstruction',13,10,17],['#navRoadDistance',12,9,15]]
   };
   Object.entries(specs).forEach(([id,items])=>{
     const panel=$(id);if(!panel||!panel.getClientRects().length)return;
@@ -1611,7 +1676,8 @@ function setMapRouteLayer(kind,geometry,style={}){
   const id=ROUTE_LAYER_IDS[kind];if(!id||!geometry)return;
   routeLayerCache[kind]={geometry,style:{...style}};
   const apply=()=>{
-    if(!map.isStyleLoaded()){map.once('idle',()=>setMapRouteLayer(kind,geometry,style));return}
+    const cur=routeLayerCache[kind];if(!cur)return;geometry=cur.geometry;style=cur.style;
+    if(!styleReady()){setTimeout(apply,300);return}
     try{
       const casingId=id+'-casing';
       const source=map.getSource(id);
@@ -1646,11 +1712,11 @@ function setMapRouteLayer(kind,geometry,style={}){
       raiseTurnArrow();
     }catch(err){console.warn('MapLibre route layer error:',err)}
   };
-  if(map.isStyleLoaded())apply();else map.once('load',apply);
+  apply();
 }
 function refreshRouteOverlaysForTheme(){
   const apply=()=>{
-    if(!map.isStyleLoaded()){map.once('idle',apply);return}
+    if(!styleReady()){setTimeout(apply,300);return}
     for(const [kind,item] of Object.entries(routeLayerCache)){
       setMapRouteLayer(kind,item.geometry,item.style);
     }
@@ -2216,7 +2282,8 @@ function updateProgress(){
   }else{
     const here=lastGpsPosition;
     if(here&&routeGeometry){
-      const projection=projectGpsToRoute(here);
+      const pI=endpointIndex(seq[Math.max(0,activeRun.nextCp-1)]);
+      const projection=projectGpsToRoute(here,nextItem?{min:(routeCumulativeMeters[pI]||0)/1000-.2,max:(routeCumulativeMeters[nextIndex]||0)/1000+.2}:undefined);
       const routeStartKm=(routeCumulativeMeters[startIndex]||0)/1000;
       const projectedDoneKm=Math.max(0,projection.km-routeStartKm);
       remainingKm=Math.max(0,totalKm-projectedDoneKm);
@@ -2226,7 +2293,14 @@ function updateProgress(){
       remainingKm=Math.max(0,totalKm-gpsKm);
     }
   }
-  const doneKm=Math.max(0,Math.min(totalKm,totalKm-remainingKm));
+  let doneKm=Math.max(0,Math.min(totalKm,totalKm-remainingKm));
+  if(routeDistanceReady&&nextItem){
+    const base0=(routeCumulativeMeters[startIndex]||0)/1000;
+    const prevAbs=(routeCumulativeMeters[endpointIndex(seq[Math.max(0,activeRun.nextCp-1)])]||0)/1000-base0;
+    const nextAbs=(routeCumulativeMeters[nextIndex]||0)/1000-base0;
+    if(nextAbs>prevAbs)doneKm=Math.max(prevAbs,Math.min(nextAbs,doneKm));
+  }
+  remainingKm=Math.max(0,totalKm-doneKm);
   const pct=totalKm>0?Math.round(Math.max(0,Math.min(1,doneKm/totalKm))*100):0;
   const d=dict();
   const remainingDisplay=$('navRemaining');
@@ -2268,10 +2342,11 @@ async function prepareRouteDistance(){
   routeDistanceReady=true;
 }
 
-function projectGpsToRoute(here){
+function projectGpsToRoute(here,range){
   if(!routeGeometry||routeGeometry.length<2)return {km:0,distance:Infinity,snapped:null,bearing:null};
   let bestDist=Infinity,bestKm=0,bestSnapped=null,bestSegIdx=1,bestT=0;
   for(let i=1;i<routeGeometry.length;i++){
+    if(range&&(routeGeometryCum[i]/1000<range.min||routeGeometryCum[i-1]/1000>range.max))continue;
     const a=routeGeometry[i-1],b=routeGeometry[i];
     const lat0=(a.lat+b.lat+here.lat)/3*Math.PI/180,scaleX=111320*Math.cos(lat0),scaleY=111320;
     const ax=(a.lon-here.lon)*scaleX,ay=(a.lat-here.lat)*scaleY;
@@ -2287,6 +2362,7 @@ function projectGpsToRoute(here){
       bestT=t;
     }
   }
+  if(!bestSnapped)return {km:0,distance:Infinity,snapped:null,bearing:null};
   // Sample ~14m ahead along the route geometry so the arrow aligns with the road's travel direction
   let aheadPt=routeGeometry[bestSegIdx];
   let lookahead=14;
@@ -2447,11 +2523,12 @@ function updateNextTurnMarker(step,maneuver,followingStep,incomingStep){
 }
 let turnArrowCoords=null,gpsArrowEl=null,gpsArrowAngle=0;
 const TURN_LAYERS=['rt-turn-casing','rt-turn-fill','rt-turn-head'];
+function styleReady(){try{return map.isStyleLoaded()||!!(map.style&&map.style._loaded)}catch{return false}}
 function raiseTurnArrow(){TURN_LAYERS.forEach(id=>{try{if(map.getLayer(id))map.moveLayer(id)}catch{}})}
 function smoothLine(p,n=2){for(let k=0;k<n;k++){const o=[p[0]];for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1];o.push([.75*a[0]+.25*b[0],.75*a[1]+.25*b[1]],[.25*a[0]+.75*b[0],.25*a[1]+.75*b[1]])}o.push(p[p.length-1]);p=o}return p}
 // Turn arrow = real map layers (geo-anchored, scales with zoom/pitch, no DOM re-creation).
 function drawTurnArrow(){
-  if(!map.isStyleLoaded()){map.once('idle',drawTurnArrow);return}
+  if(!styleReady()){setTimeout(drawTurnArrow,300);return}
   try{
     const c=turnArrowCoords,ok=Array.isArray(c)&&c.length>1,sm=ok?smoothLine(c):[];
     const fc={type:'FeatureCollection',features:ok?[
@@ -2536,17 +2613,11 @@ function updateRunPace(history,d){
     el.textContent='—';el.title='';el.className='run-eta-value';
     return;
   }
-  const delta=actual-expected;
-  if(Math.abs(delta)<1000){
-    el.textContent='●';
-    el.className='run-eta-value same';
-    el.title=(d.etaCompareTitle||'Compared across {count} completed section(s)').replace('{count}',count);
-    el.className='run-eta-value';
-    return;
-  }
-  const faster=delta<0;
-  el.textContent='●';
-  el.className='run-eta-value '+(faster?'faster':'slower');
+  const delta=actual-expected,secs=Math.round(Math.abs(delta)/1000);
+  const hh=String(Math.floor(secs/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0');
+  const cls=secs<1?'same':delta<0?'faster':'slower';
+  el.textContent=(secs<1?'':delta<0?'−':'+')+hh;
+  el.className='run-eta-value '+cls;
   el.title=(d.etaCompareTitle||'Compared across {count} completed section(s)').replace('{count}',count);
 }
 function updateRunEta(){
@@ -2733,9 +2804,12 @@ function formatDestinations(raw,maxItems=2){
   return list.slice(0,maxItems).join(', ');
 }
 
+const NAVT={"en": {"left": "Turn left", "right": "Turn right", "slightleft": "Keep left", "slightright": "Keep right", "sharpleft": "Sharp left", "sharpright": "Sharp right", "uturn": "Turn around when possible", "cont": "Continue", "arrive": "You are at the checkpoint", "rbExit": "Take the {o} exit", "rbAny": "Take the correct roundabout exit", "onto": "Onto {r}", "exitNum": "Take exit {x}", "exit": "Take the exit", "towards": "Towards {d}", "follow": "Follow the road", "followRoute": "Follow route", "inM": "In {n} m", "inKm": "In {n} km", "atCp": "At checkpoint", "done": "Route completed", "waitGps": "Waiting for GPS…", "contRoute": "Continue along the route", "calc": "Calculating…", "calcDir": "Calculating directions…", "checkRoad": "Checking your road direction…", "curRoad": "the current road", "contOn": "Continue on {r}", "toCp": "{d} to checkpoint by road", "unavail": "Directions unavailable", "followLine": "Follow the highlighted route"}, "nl": {"left": "Sla linksaf", "right": "Sla rechtsaf", "slightleft": "Houd links aan", "slightright": "Houd rechts aan", "sharpleft": "Scherp links", "sharpright": "Scherp rechts", "uturn": "Keer om zodra het kan", "cont": "Ga door", "arrive": "Je bent bij het checkpoint", "rbExit": "Neem de {o} afslag", "rbAny": "Neem de juiste afslag op de rotonde", "onto": "Naar {r}", "exitNum": "Neem afslag {x}", "exit": "Neem de afslag", "towards": "Richting {d}", "follow": "Volg de weg", "followRoute": "Volg de route", "inM": "Over {n} m", "inKm": "Over {n} km", "atCp": "Bij checkpoint", "done": "Route voltooid", "waitGps": "Wachten op GPS…", "contRoute": "Volg de route verder", "calc": "Berekenen…", "calcDir": "Route berekenen…", "checkRoad": "Rijrichting controleren…", "curRoad": "de huidige weg", "contOn": "Ga verder op {r}", "toCp": "{d} tot checkpoint over de weg", "unavail": "Navigatie niet beschikbaar", "followLine": "Volg de gemarkeerde route"}, "es": {"left": "Gira a la izquierda", "right": "Gira a la derecha", "slightleft": "Mantente a la izquierda", "slightright": "Mantente a la derecha", "sharpleft": "Giro cerrado a la izquierda", "sharpright": "Giro cerrado a la derecha", "uturn": "Da la vuelta cuando puedas", "cont": "Continúa", "arrive": "Estás en el punto de control", "rbExit": "Toma la {o} salida", "rbAny": "Toma la salida correcta de la rotonda", "onto": "Hacia {r}", "exitNum": "Toma la salida {x}", "exit": "Toma la salida", "towards": "Dirección {d}", "follow": "Sigue la carretera", "followRoute": "Sigue la ruta", "inM": "En {n} m", "inKm": "En {n} km", "atCp": "En el punto de control", "done": "Ruta completada", "waitGps": "Esperando GPS…", "contRoute": "Continúa por la ruta", "calc": "Calculando…", "calcDir": "Calculando indicaciones…", "checkRoad": "Comprobando tu dirección…", "curRoad": "la vía actual", "contOn": "Continúa por {r}", "toCp": "{d} hasta el punto de control por carretera", "unavail": "Indicaciones no disponibles", "followLine": "Sigue la ruta marcada"}, "de": {"left": "Links abbiegen", "right": "Rechts abbiegen", "slightleft": "Links halten", "slightright": "Rechts halten", "sharpleft": "Scharf links", "sharpright": "Scharf rechts", "uturn": "Wenn möglich wenden", "cont": "Weiterfahren", "arrive": "Du bist am Checkpoint", "rbExit": "Nimm die {o} Ausfahrt", "rbAny": "Nimm die richtige Ausfahrt im Kreisverkehr", "onto": "Auf {r}", "exitNum": "Nimm Ausfahrt {x}", "exit": "Nimm die Ausfahrt", "towards": "Richtung {d}", "follow": "Der Straße folgen", "followRoute": "Der Route folgen", "inM": "In {n} m", "inKm": "In {n} km", "atCp": "Am Checkpoint", "done": "Route abgeschlossen", "waitGps": "Warte auf GPS…", "contRoute": "Der Route weiter folgen", "calc": "Berechne…", "calcDir": "Route wird berechnet…", "checkRoad": "Fahrtrichtung wird geprüft…", "curRoad": "die aktuelle Straße", "contOn": "Weiter auf {r}", "toCp": "{d} bis zum Checkpoint über die Straße", "unavail": "Navigation nicht verfügbar", "followLine": "Der markierten Route folgen"}, "fr": {"left": "Tournez à gauche", "right": "Tournez à droite", "slightleft": "Serrez à gauche", "slightright": "Serrez à droite", "sharpleft": "Virage serré à gauche", "sharpright": "Virage serré à droite", "uturn": "Faites demi-tour dès que possible", "cont": "Continuez", "arrive": "Vous êtes au point de contrôle", "rbExit": "Prenez la {o} sortie", "rbAny": "Prenez la bonne sortie du rond-point", "onto": "Vers {r}", "exitNum": "Prenez la sortie {x}", "exit": "Prenez la sortie", "towards": "Direction {d}", "follow": "Suivez la route", "followRoute": "Suivez l’itinéraire", "inM": "Dans {n} m", "inKm": "Dans {n} km", "atCp": "Au point de contrôle", "done": "Itinéraire terminé", "waitGps": "En attente du GPS…", "contRoute": "Continuez sur l’itinéraire", "calc": "Calcul…", "calcDir": "Calcul de l’itinéraire…", "checkRoad": "Vérification de votre direction…", "curRoad": "la route actuelle", "contOn": "Continuez sur {r}", "toCp": "{d} jusqu’au point de contrôle par la route", "unavail": "Itinéraire indisponible", "followLine": "Suivez l’itinéraire en surbrillance"}};
+function ordN(n){const l=currentLanguage();return l==='nl'?n+'e':l==='es'?n+'.ª':l==='de'?n+'.':l==='fr'?(n===1?'1re':n+'e'):n+(n===1?'st':n===2?'nd':n===3?'rd':'th')}
+function nt(k,v){const s=(NAVT[currentLanguage()]||NAVT.en)[k]||NAVT.en[k]||k;return s.replace(/\{(\w+)\}/g,(_,n)=>(v&&v[n]!=null)?v[n]:'')}
 function maneuverPresentation(step,approachMeters,followingStep,currentRoadStep){
   const m=step?.maneuver||{},type=m.type||'continue',mod=m.modifier||'';
-  const turnNames={left:'Turn left',right:'Turn right','slight left':'Keep left','slight right':'Keep right','sharp left':'Sharp left','sharp right':'Sharp right','uturn':'Turn around when possible'};
+  const turnNames={left:nt('left'),right:nt('right'),'slight left':nt('slightleft'),'slight right':nt('slightright'),'sharp left':nt('sharpleft'),'sharp right':nt('sharpright'),'uturn':nt('uturn')};
   const clean=v=>String(v||'').trim();
   const roadBits=[clean(step?.ref),clean(step?.name)].filter((v,i,a)=>v&&a.indexOf(v)===i);
   const roadText=roadBits.join(' · ');
@@ -2743,27 +2817,27 @@ function maneuverPresentation(step,approachMeters,followingStep,currentRoadStep)
   const destLimit=($('navCard')?.clientWidth||320)<280?1:2;
   const destination=formatDestinations(step?.destinations,destLimit);
   const nextRoad=[clean(followingStep?.ref),clean(followingStep?.name)].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ');
-  let label='Continue',symbol='↑',detail=roadText||clean(currentRoadStep?.name);
-  if(type==='arrive'){label='You are at the checkpoint';symbol='●';detail=''}
+  let label=nt('cont'),symbol='↑',detail=roadText||clean(currentRoadStep?.name);
+  if(type==='arrive'){label=nt('arrive');symbol='●';detail=''}
   else if(type==='roundabout'||type==='rotary'||type==='roundabout turn'){
     const exit=Number(m.exit);
-    label=Number.isFinite(exit)&&exit>0?`Take the ${exit}${exit===1?'st':exit===2?'nd':exit===3?'rd':'th'} exit`:'Take the correct roundabout exit';
-    symbol='↻';detail=nextRoad?`Onto ${nextRoad}`:'';
+    label=Number.isFinite(exit)&&exit>0?nt('rbExit',{o:ordN(exit)}):nt('rbAny');
+    symbol='↻';detail=nextRoad?nt('onto',{r:nextRoad}):'';
   }else if(type==='off ramp'||type==='motorway exit'){
     const exitValue=clean(step?.exits)||clean(m.exit);
-    label=exitValue?`Take exit ${exitValue}`:'Take the exit';
+    label=exitValue?nt('exitNum',{x:exitValue}):nt('exit');
     symbol=mod.includes('left')?'↰':'↱';
-    detail=[destination?`Towards ${destination}`:'',shortRoad].filter(Boolean).join(' · ')||nextRoad;
+    detail=[destination?nt('towards',{d:destination}):'',shortRoad].filter(Boolean).join(' · ')||nextRoad;
   }else if(type==='turn'||type==='end of road'||type==='fork'||type==='merge'||type==='on ramp'||type==='ramp'){
-    label=turnNames[mod]||(mod?`Continue ${mod}`:'Follow the road');
+    label=turnNames[mod]||nt('follow');
     symbol=mod.includes('left')?'↰':mod.includes('right')?'↱':mod==='uturn'?'↶':'↑';
-    if(type==='fork'&&destination)detail=`Towards ${destination}${shortRoad?' · '+shortRoad:''}`;
+    if(type==='fork'&&destination)detail=nt('towards',{d:destination})+(shortRoad?' · '+shortRoad:'');
   }else if(type==='depart'||type==='new name'||type==='continue'){
-    label='Continue';symbol='↑';detail=roadText||detail;
+    label=nt('cont');symbol='↑';detail=roadText||detail;
   }
   const distance=Number.isFinite(approachMeters)?approachMeters:null;
-  let distanceLabel=distance===null?'Follow route':distance<1000?`In ${Math.max(0,Math.round(distance/10)*10)} m`:`In ${(distance/1000).toFixed(1)} km`;
-  if(type==='arrive')distanceLabel='At checkpoint';
+  let distanceLabel=distance===null?nt('followRoute'):distance<1000?nt('inM',{n:Math.max(0,Math.round(distance/10)*10)}):nt('inKm',{n:(distance/1000).toFixed(1)});
+  if(type==='arrive')distanceLabel=nt('atCp');
   return {label,symbol,distanceLabel,detail,icon:{type,mod,exit:m.exit}};
 }
 
@@ -2771,8 +2845,8 @@ function updateNavigation(here,force){
   const target=targetForActive();
   if(!target){
     clearNextTurnMarker();
-    $('navTitle').textContent=activeRun?'Route completed':'Next checkpoint: —';
-    $('navDistance').textContent=activeRun?'Route completed':'Start a route for navigation';
+    $('navTitle').textContent=activeRun?nt('done'):(dict().nextCp||'Next checkpoint: —');
+    $('navDistance').textContent=activeRun?nt('done'):(dict().startNav||'Start a route for navigation');
     $('navInstruction').textContent='';
     applyNavTextScale();
     setNavIcon('✓');
@@ -2783,8 +2857,8 @@ function updateNavigation(here,force){
   if(!here||!Number.isFinite(Number(here.lat))||!Number.isFinite(Number(here.lon))){
     $('navTitle').textContent=nextLabel(target);
     setNavIcon('↑');
-    $('navDistance').textContent='Waiting for GPS…';
-    $('navInstruction').textContent='Continue along the route';
+    $('navDistance').textContent=nt('waitGps');
+    $('navInstruction').textContent=nt('contRoute');
     applyNavTextScale();
     $('navRoadDistance').textContent='';
     return;
@@ -2794,7 +2868,7 @@ function updateNavigation(here,force){
   const targetKey=`${activeRun.nextCp}:${target.lat.toFixed(6)}:${target.lon.toFixed(6)}`;
   const moved=navLastOrigin?distanceM(here,navLastOrigin):Infinity;
   const targetChanged=targetKey!==navTargetKey;
-  if(targetChanged||!$('navRoadDistance').textContent)$('navDistance').textContent='Calculating…';
+  if(targetChanged||!$('navRoadDistance').textContent)$('navDistance').textContent=nt('calc');
   if(!force&&!targetChanged&&moved<60&&now-lastNavFetch<20000)return;
   if(!force&&!targetChanged&&now-lastNavFetch<12000)return;
   const requestKey=`${targetKey}:${Math.round(here.lat*10000)}:${Math.round(here.lon*10000)}`;
@@ -2803,7 +2877,7 @@ function updateNavigation(here,force){
   const requestId=++navRequestId;
   if(targetChanged||!$('navInstruction').textContent){
     activeRun.displayedManeuverKey=null;
-    $('navInstruction').textContent='Calculating directions…';
+    $('navInstruction').textContent=nt('calcDir');
     applyNavTextScale();
   }
   const coords=`${here.lon},${here.lat};${target.lon},${target.lat}`;
@@ -2814,7 +2888,7 @@ function updateNavigation(here,force){
     .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
     .then(d=>{
       if(requestId!==navRequestId||!activeRun||activeRun.nextCp!==Number(requestKey.split(':')[0]))return;
-      if(d.code!=='Ok'||!d.routes?.[0]){$('navInstruction').textContent='Checking your road direction…';applyNavTextScale();return}
+      if(d.code!=='Ok'||!d.routes?.[0]){$('navInstruction').textContent=nt('checkRoad');applyNavTextScale();return}
       const route=d.routes[0],steps=route.legs?.[0]?.steps||[];
       const departIndex=steps.findIndex(x=>x.maneuver?.type==='depart');
       const depart=departIndex>=0?steps[departIndex]:steps[0];
@@ -2837,21 +2911,21 @@ function updateNavigation(here,force){
         $('navInstruction').textContent=maneuver.label+(maneuver.detail?' · '+maneuver.detail:'');
         setNavIcon(maneuver.icon);
       }else{
-        const currentRoad=depart?.name||depart?.ref||'the current road';
+        const currentRoad=depart?.name||depart?.ref||nt('curRoad');
         $('navDistance').textContent=maneuver.distanceLabel;
-        $('navInstruction').textContent=`Continue on ${currentRoad}`;
+        $('navInstruction').textContent=nt('contOn',{r:currentRoad});
         setNavIcon('↑');
       }
       applyNavTextScale();
-      $('navRoadDistance').textContent=roadDistance+' to checkpoint by road';
+      $('navRoadDistance').textContent=nt('toCp',{d:roadDistance});
       navRouteLine=true;
       setMapRouteLayer('navigation',route.geometry,{color:'#a855f7',width:10,opacity:1});
     })
     .catch(err=>{
       console.warn('Navigation route request failed:',err);
       if(requestId===navRequestId){
-        if($('navDistance').textContent==='Calculating…')$('navDistance').textContent='Directions unavailable';
-        if($('navInstruction').textContent==='Calculating directions…'){$('navInstruction').textContent='Follow the highlighted route';applyNavTextScale()}
+        if($('navDistance').textContent===nt('calc'))$('navDistance').textContent=nt('unavail');
+        if($('navInstruction').textContent===nt('calcDir')){$('navInstruction').textContent=nt('followLine');applyNavTextScale()}
       }
     });
 }
@@ -3083,7 +3157,7 @@ $('startRun').onclick=async()=>{
   updateProgress();renderComparison();updateRunMarkers();updateRunEta();renderTimelineNodes();
   $('navTitle').textContent=nextLabel(seq[1]);
   setNavIcon('↑');
-  $('navDistance').textContent='Waiting for GPS…';
+  $('navDistance').textContent=nt('waitGps');
   $('navInstruction').textContent='Directions will appear here.';
   applyNavTextScale();
   $('navRoadDistance').textContent='';
@@ -3413,10 +3487,10 @@ function setupFloatingLandscapePanels(){
     panel.appendChild(resize);
 
     const state=saved[cfg.id]||{};
-    state.locked=state.locked!==false;
-    state.textScale=Number(state.textScale)||1;
+    state.locked=true;
+    state.textScale=1;
     const applyTextScale=()=>{panel.style.setProperty('--panel-text-scale',String(state.textScale));panel.classList.toggle('panel-text-large',state.textScale>1.05);};
-    textSize.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();bringToFront();state.textScale=state.textScale>=1.25?0.9:state.textScale+0.15;if(state.textScale>1.25)state.textScale=0.9;saved[cfg.id]=state;applyTextScale();save();requestAnimationFrame(fitFloatingPanelText)});
+    textSize.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();bringToFront();{const S=[.8,.9,1,1.15,1.3],ix=S.findIndex(v=>Math.abs(v-state.textScale)<.04);state.textScale=S[(ix+1)%S.length]}saved[cfg.id]=state;applyTextScale();save();requestAnimationFrame(fitFloatingPanelText)});
     applyTextScale();
 
     function updateLock(){
@@ -3434,7 +3508,7 @@ function setupFloatingLandscapePanels(){
     });
 
     function applySaved(){
-      if(!isLandscape()||!state.position){clearPresentationLayout(panel);return}
+      if(true){clearPresentationLayout(panel);return}
       const pos=state.position;
       const w=Math.max(0.5,Math.min(100,Number(pos.w)||38));
       const x=Math.max(0,Math.min(100-w,Number(pos.x)||0));
@@ -3488,7 +3562,7 @@ function setupFloatingLandscapePanels(){
             x:Math.max(0,Math.min(100,(r2.left-hr.left)/hr.width*100)),
             y:Math.max(0,Math.min(100,(r2.top-hr.top)/hr.height*100)),
             w:Math.max(0.5,Math.min(100,r2.width/hr.width*100)),
-            h:null
+            h:Number(state.position?.h)>0?Number(state.position.h):null
           }
         };
         Object.assign(state,saved[cfg.id]);
@@ -3512,8 +3586,8 @@ function setupFloatingLandscapePanels(){
         ev.preventDefault();
         const availableW=Math.max(1,hr.width-start.left);
         const availableH=Math.max(1,hr.height-start.top);
-        const w=Math.max(1,Math.min(availableW,start.w+ev.clientX-start.x));
-        const h=Math.max(1,Math.min(availableH,start.h+ev.clientY-start.y));
+        const w=Math.max(70,Math.min(availableW,start.w+ev.clientX-start.x));
+        const h=Math.max(40,Math.min(availableH,start.h+ev.clientY-start.y));
         panel.style.left=(start.left/hr.width*100)+'%';
         panel.style.top=(start.top/hr.height*100)+'%';
         panel.style.right='auto';
@@ -3564,6 +3638,7 @@ function syncFloatingInfoPanels(){
   copy('etaNext','etaNextStandalone');
   copy('etaFinish','etaFinishStandalone');
   copy('etaPace','etaPaceStandalone');
+  {const pe=$('etaPace'),ps=$('etaPaceStandalone');if(pe&&ps)ps.className=pe.className.replace('run-eta-value','').trim()}
   const distanceText=$('navRoadDistance')?.textContent||'';
   const kmMatch=distanceText.match(/([0-9]+(?:[.,][0-9]+)?)\s*km\b/i);
   const metreMatch=distanceText.match(/([0-9]+(?:[.,][0-9]+)?)\s*m\b/i);
@@ -3577,7 +3652,7 @@ function syncFloatingInfoPanels(){
   else $('nextCheckpointKm').textContent='—';
 }
 const floatingInfoObserver=new MutationObserver(syncFloatingInfoPanels);
-['navTitle','navRemaining','etaNext','etaFinish','etaPace','navRoadDistance','navDistance'].forEach(id=>{const el=$(id);if(el)floatingInfoObserver.observe(el,{childList:true,subtree:true,characterData:true})});
+['navTitle','navRemaining','etaNext','etaFinish','etaPace','navRoadDistance','navDistance'].forEach(id=>{const el=$(id);if(el)floatingInfoObserver.observe(el,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']})});
 syncFloatingInfoPanels();
 
 const initialLang=new URLSearchParams(location.search).get('lang');
@@ -3590,6 +3665,8 @@ renderStats();
 renderComparison();
 applyLanguage();
 setNavIcon({type:'continue'});
+{const st=document.createElement('div');st.id='leftStack';const nc=$('navCard');nc.parentNode.insertBefore(st,nc);st.append(nc,$('runPanel'))}
+try{new ResizeObserver(()=>map.resize()).observe($('map'))}catch{}
 </script>
 </body>
 </html>
