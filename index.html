@@ -958,6 +958,21 @@ body.landscape-running #finishDistancePanel{right:calc(8px + var(--wa))!importan
 body.landscape-running #pacePanel{bottom:calc(var(--base) + var(--th))!important}
 body.landscape-running #nextArrivalPanel{right:calc(8px + var(--wb))!important;border-radius:0 0 0 14px!important}
 body.landscape-running #arrivalPanel{border-radius:0 0 14px 0!important}
+
+body.landscape-running #navRoadDistance{display:none!important}
+body.landscape-running [data-len="long"]{font-size:max(11px,calc(var(--u)*3.8))!important}
+
+/* v6: Previous/Next buttons, bigger next address */
+#activeRunControls{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+#activeRunControls #startRun{grid-column:1/-1;order:0}
+#activeRunControls #pauseRun,#activeRunControls #finishRun{grid-column:span 3;order:1}
+#activeRunControls #prevCheckpoint{grid-column:span 2;order:2}
+#activeRunControls #checkpoint{grid-column:span 4;order:3}
+body.run-active:not(.landscape-running) #prevCheckpoint{min-height:52px}
+body.landscape-running #runPanel #prevCheckpoint{min-height:calc(var(--u)*9.5)!important;font-size:max(11px,calc(var(--u)*3.2))!important}
+body.landscape-running #nextAddressPanel{height:calc(var(--u)*17)!important}
+body.landscape-running #navTitleLandscape{font-size:max(14px,calc(var(--u)*5.2))!important}
+body.landscape-running #navTitleLandscape[data-len="long"]{font-size:max(12px,calc(var(--u)*4))!important}
 </style>
 </head>
 <body>
@@ -1043,7 +1058,8 @@ body.landscape-running #arrivalPanel{border-radius:0 0 14px 0!important}
         <button id="startRun" class="primary" type="button">Start route</button>
         <button id="pauseRun" type="button" disabled>Pause</button>
         <button id="finishRun" class="warn" type="button" disabled><span class="btn-label-full">Finish route</span><span class="btn-label-short">Stop</span></button>
-        <button id="checkpoint" type="button" disabled>Arrived at next big point</button>
+        <button id="prevCheckpoint" type="button" disabled>◀ Previous</button>
+        <button id="checkpoint" type="button" disabled>Next ▶</button>
       </div>
       <div id="runComparison" class="comparebox">Start a run to compare it with previous runs of this route.</div>
       <p id="timingHint" class="note">GPS can automatically detect arrival at normal checkpoints and entry into/exit from grouped areas. Keep location permission enabled and the page open. The button remains available as a manual fallback.</p>
@@ -1409,7 +1425,7 @@ function applyLanguage(){
     set('status','noRun');set('progressText','noRoute');set('checkpoint','arrive');set('pauseRun','pause');
   }else{
     $('pauseRun').textContent=activeRun.pausedAt?(d.resume||'Resume'):(d.pause||'Pause');
-    $('checkpoint').textContent=`Complete: ${nextLabel(activeRun.sequence[activeRun.nextCp]||activeRun.sequence.at(-1))}`;
+    refreshCpButtons();
   }
   set('startRun','start');
   setFinishButtonLabel();
@@ -1907,7 +1923,7 @@ function refreshPoints(){
   points.forEach((p,i)=>{
     const actionsHtml=`<div class="stop-actions">
       <button class="small" type="button" data-stop-action="rename" data-index="${i}" title="${safe(d.rename)}">${safe(d.rename)}</button>
-      <button class="small" type="button" data-stop-action="address" data-index="${i}" title="${safe(d.address)}">${safe(d.address)}</button>
+      <button class="small" type="button" data-stop-action="address" data-index="${i}" title="${safe(d.address)}">${safe(d.address)}</button><button class="small" type="button" data-stop-action="here" data-index="${i}" title="Use my current location">📍</button>
       <button class="small" type="button" data-stop-action="radius" data-index="${i}" title="Arrival radius">${p.radiusMeters||25}m</button>
       ${p.group?'':`<button class="small" type="button" data-stop-action="toggle" data-index="${i}" title="Toggle checkpoint/dot">⇄</button>`}
       <button class="small warn" type="button" data-stop-action="remove" data-index="${i}" title="${safe(d.remove)}">×</button>
@@ -1948,6 +1964,7 @@ $('stops').addEventListener('click',e=>{
     const action=actionBtn.dataset.stopAction;
     if(action==='rename')renamePoint(index);
     else if(action==='address')editPointAddress(index);
+    else if(action==='here')setPointHere(index);
     else if(action==='radius')setPointRadius(index);
     else if(action==='toggle')togglePoint(index);
     else if(action==='remove')removePoint(index);
@@ -2267,6 +2284,22 @@ function routeKmBetween(fromIndex,toIndex){
   return Math.max(0,b-a)/1000;
 }
 
+
+const DRV={en:'driven',nl:'gereden',es:'recorridos',de:'gefahren',fr:'parcourus'};
+function sgnK(k){return (k<0?'−':'+')+Math.abs(k).toFixed(1)+' km'}
+function sgnT(ms){const x=Math.round(Math.abs(ms)/1000);return (ms<0?'−':'+')+Math.floor(x/60)+':'+String(x%60).padStart(2,'0')}
+async function setPointHere(i){
+  if(activeRun)return alert('Route editing is locked during an active run.');
+  const p=points[i];if(!p)return;
+  if(!navigator.geolocation)return alert('GPS is not available on this device.');
+  const pos=await new Promise(res=>navigator.geolocation.getCurrentPosition(res,()=>res(null),{enableHighAccuracy:true,timeout:15000,maximumAge:5000}));
+  if(!pos)return alert('Could not get your location. Allow location access and try again.');
+  const lat=pos.coords.latitude,lon=pos.coords.longitude;let name='',loc='';
+  try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&lat=${lat}&lon=${lon}`);const j=await r.json(),a=j.address||{};name=j.display_name||'';loc=a.village||a.hamlet||a.town||a.suburb||a.city_district||a.city||a.municipality||''}catch{}
+  p.name=name||`${lat.toFixed(5)}, ${lon.toFixed(5)}`;p.locality=loc;p.lat=lat;p.lon=lon;
+  saveData();refreshPoints();renderHistory();renderStats();
+  map.easeTo({center:[lon,lat],zoom:15,duration:450});
+}
 function updateProgress(){
   if(!activeRun)return;
   const seq=activeRun.sequence,startIndex=endpointIndex(seq[0]),endIndex=endpointIndex(seq[seq.length-1]);
@@ -2305,7 +2338,9 @@ function updateProgress(){
   const d=dict();
   const remainingDisplay=$('navRemaining');
   if(remainingDisplay)remainingDisplay.textContent=`${remainingKm.toFixed(1)} km`;
-  $('progressText').textContent=`${doneKm.toFixed(2)} / ${totalKm.toFixed(2)} ${d.progressKm||'km completed'}`;
+  {const dm=(activeRun.drivenM||0)/1000;let t=`${doneKm.toFixed(2)} / ${totalKm.toFixed(2)} ${d.progressKm||'km completed'}`;
+   if(dm>0.05){const df=dm-doneKm;t+=` · ${dm.toFixed(1)} km ${DRV[currentLanguage()]||DRV.en}`+(Math.abs(df)>=0.3?` (${sgnK(df).replace(' km','')})`:'')}
+   $('progressText').textContent=t}
   $('progressPercent').textContent=pct+'%';
   $('progressBar').style.width=pct+'%';
   updateStopStatuses();
@@ -2416,7 +2451,8 @@ function completeNextSection(now=Date.now(),source='manual'){
   if(!item)return;
   const prev=activeRun.sequence[idx-1];
   const duration=now-activeRun.lastSectionTime;
-  activeRun.legs.push({
+  (activeRun.undo||(activeRun.undo=[])).push({nextCp:idx,lastSectionTime:activeRun.lastSectionTime,areaLen:activeRun.areaTimes.length,areaStartedAt:activeRun.areaStartedAt,partialStart:!!activeRun.partialStart,legAdded:!activeRun.partialStart});
+  if(activeRun.partialStart)activeRun.partialStart=false;else activeRun.legs.push({
     from:prev?nextLabel(prev):activeRun.startLabel,
     to:nextLabel(item),
     start:activeRun.lastSectionTime,
@@ -2439,9 +2475,9 @@ function completeNextSection(now=Date.now(),source='manual'){
   $('status').textContent=`Completed ${nextLabel(item)} · ${fmt(duration)}${source==='gps'?' · GPS':''}`;
   if(activeRun.nextCp<activeRun.sequence.length){
     $('checkpoint').disabled=false;
-    $('checkpoint').textContent=`Complete: ${nextLabel(activeRun.sequence[activeRun.nextCp])}`;
+    refreshCpButtons();
   }else{
-    $('checkpoint').disabled=true;
+    $('checkpoint').disabled=true;refreshCpButtons();
     $('status').textContent+=' · Final section reached';
   }
   updateProgress();
@@ -2713,6 +2749,16 @@ function updateGpsMap(here,speedMps=null,heading=null,accuracy=999){
   applyNavigationMapPadding();
   const previousGpsPosition=lastGpsPosition;
   lastGpsPosition=here;
+  if(activeRun&&!activeRun.pausedAt&&lastGpsAccuracy<=40){
+    const rf=activeRun.drvRef;
+    if(!rf)activeRun.drvRef={lat:here.lat,lon:here.lon};
+    else{const dm=distanceM(rf,here);
+      if(dm>=10){
+        if(dm<400){activeRun.drivenM=(activeRun.drivenM||0)+dm;const tr=activeRun.track||(activeRun.track=[]),lt=tr[tr.length-1];
+          if(!lt||distanceM({lat:lt[0],lon:lt[1]},here)>=40)tr.push([+here.lat.toFixed(5),+here.lon.toFixed(5)])}
+        activeRun.drvRef={lat:here.lat,lon:here.lon};
+      }}
+  }
   const firstFix=!userMarker;
   const speed=Math.max(0,Number(speedMps)||0);
 
@@ -3007,14 +3053,16 @@ function startGps(){
         updateProgress();
       }
     }
+    if(activeRun.autoBlock===activeRun.nextCp&&distanceM(here,item)>radius+40)activeRun.autoBlock=null;
+    const autoOk=activeRun.autoBlock!==activeRun.nextCp;
     if(item.type==='areaPoint'){
       const dist=distanceM(here,item),areaEntryRadius=item.radiusCustomized?(Number(item.radiusMeters)||75):90;
       if(item.areaFirst&&!activeRun.areaStartedAt&&dist<=areaEntryRadius){
         activeRun.areaStartedAt=Date.now();
         $('status').textContent=`Entered ${item.areaName} · area timer started`;
       }
-      if(dist<=radius)completeNextSection(Date.now(),'gps');
-    }else if(distanceM(here,item)<=radius){
+      if(dist<=radius&&autoOk)completeNextSection(Date.now(),'gps');
+    }else if(distanceM(here,item)<=radius&&autoOk){
       completeNextSection(Date.now(),'gps');
     }
   },err=>{
@@ -3107,6 +3155,26 @@ function matchingSavedRoute(){
   return null;
 }
 
+const CPL={next:{en:'Next',nl:'Volgende',es:'Siguiente',de:'Weiter',fr:'Suivant'},prev:{en:'Previous',nl:'Vorige',es:'Anterior',de:'Zurück',fr:'Précédent'}};
+function refreshCpButtons(){
+  const l=currentLanguage(),n=$('checkpoint'),p=$('prevCheckpoint');
+  if(n)n.textContent=(CPL.next[l]||CPL.next.en)+' ▶';
+  if(p){p.textContent='◀ '+(CPL.prev[l]||CPL.prev.en);p.disabled=!(activeRun&&activeRun.undo&&activeRun.undo.length)}
+}
+function undoLastSection(){
+  if(!activeRun||!activeRun.undo||!activeRun.undo.length)return;
+  const u=activeRun.undo.pop();
+  if(u.legAdded)activeRun.legs.pop();
+  activeRun.areaTimes.length=u.areaLen;activeRun.areaStartedAt=u.areaStartedAt;
+  activeRun.lastSectionTime=u.lastSectionTime;activeRun.partialStart=u.partialStart;activeRun.nextCp=u.nextCp;
+  activeRun.autoBlock=u.nextCp;
+  $('checkpoint').disabled=false;refreshCpButtons();
+  $('status').textContent='◀ '+nextLabel(activeRun.sequence[u.nextCp]);
+  updateProgress();updateRunMarkers();renderTimelineNodes();renderComparison();updateRunEta();
+  if(lastGpsPosition)updateNavigation(lastGpsPosition,true);
+}
+$('prevCheckpoint').onclick=undoLastSection;
+const MIDT={"en": "You are about {km} km into the route, between {a} and {b}.\n\nOK = start from here\nCancel = start at the first checkpoint", "nl": "Je bent ongeveer {km} km op de route, tussen {a} en {b}.\n\nOK = vanaf hier starten\nAnnuleren = starten bij het eerste checkpoint", "es": "Estás a unos {km} km de la ruta, entre {a} y {b}.\n\nAceptar = empezar desde aquí\nCancelar = empezar en el primer punto de control", "de": "Du bist etwa {km} km auf der Route, zwischen {a} und {b}.\n\nOK = von hier starten\nAbbrechen = am ersten Checkpoint starten", "fr": "Vous êtes à environ {km} km sur l’itinéraire, entre {a} et {b}.\n\nOK = partir d’ici\nAnnuler = partir du premier point de contrôle"};
 $('startRun').onclick=async()=>{
   if(activeRun)return;
   const seq=checkpoints();
@@ -3118,6 +3186,20 @@ $('startRun').onclick=async()=>{
   $('status').textContent='Preparing route distance…';
   await prepareRouteDistance();
   const first=seq[0];
+  // Start from where you are: find the section of the route you are in right now
+  let startK=1,midStart=false,midKm=0;
+  try{
+    const pos=await new Promise(res=>navigator.geolocation?navigator.geolocation.getCurrentPosition(res,()=>res(null),{enableHighAccuracy:true,timeout:8000,maximumAge:10000}):res(null));
+    if(pos&&routeDistanceReady){
+      const pr=projectGpsToRoute({lat:pos.coords.latitude,lon:pos.coords.longitude});
+      if(pr&&Number.isFinite(pr.distance)&&pr.distance<=2000){
+        const kms=seq.map(x=>(routeCumulativeMeters[endpointIndex(x)]||0)/1000);
+        let k=1;while(k<seq.length-1&&kms[k]<=pr.km)k++;
+        const at=pr.km-kms[0];
+        if((k>1||at>1)&&confirm((MIDT[currentLanguage()]||MIDT.en).replace('{km}',at.toFixed(1)).replace('{a}',nextLabel(seq[k-1])).replace('{b}',nextLabel(seq[k])))){startK=k;midStart=true;midKm=at}
+      }
+    }
+  }catch{}
   if(routeLine){removeMapRouteLayer('planned');routeLine=null}
   gpsInitialized=false;gpsLastAcceptedAt=0;gpsLastAcceptedKm=null;gpsLastAcceptedPosition=null;
   navRequestKey=null;navLastOrigin=null;navTargetKey=null;navRequestId++;lastNavFetch=0;
@@ -3128,7 +3210,8 @@ $('startRun').onclick=async()=>{
     lastSectionTime:Date.now(),
     pausedTotal:0,
     pausedAt:null,
-    nextCp:1,
+    nextCp:startK,
+    partialStart:midStart,
     legs:[],
     areaTimes:[],
     areaStartedAt:null,
@@ -3146,8 +3229,8 @@ $('startRun').onclick=async()=>{
   $('checkpoint').disabled=false;
   $('finishRun').disabled=false;
   setFinishButtonLabel();
-  $('status').textContent=`Route started at ${nextLabel(first)} · GPS detection active`;
-  $('checkpoint').textContent=`Complete: ${nextLabel(seq[1])}`;
+  $('status').textContent=midStart?`Route started from your position (${midKm.toFixed(1)} km in) · GPS detection active`:`Route started at ${nextLabel(first)} · GPS detection active`;
+  refreshCpButtons();
   clockInterval=setInterval(()=>{
     $('timer').textContent=fmt(elapsedRun());
     renderComparison();
@@ -3155,7 +3238,7 @@ $('startRun').onclick=async()=>{
     updateRunEta();
   },1000);
   updateProgress();renderComparison();updateRunMarkers();updateRunEta();renderTimelineNodes();
-  $('navTitle').textContent=nextLabel(seq[1]);
+  $('navTitle').textContent=nextLabel(seq[startK]);
   setNavIcon('↑');
   $('navDistance').textContent=nt('waitGps');
   $('navInstruction').textContent='Directions will appear here.';
@@ -3221,9 +3304,12 @@ function finishRun(autoCompleted=false){
     partial,
     completedSections:completedCount,
     totalSections:Math.max(0,cp.length-1),
-    finishedAtCheckpoint:nextLabel(cp[activeRun.nextCp-1]||cp[0])
+    finishedAtCheckpoint:nextLabel(cp[activeRun.nextCp-1]||cp[0]),
+    track:activeRun.track||[],
+    drivenKm:+((activeRun.drivenM||0)/1000).toFixed(2)
   };
-  if(saveThisRun)runs.unshift(run);
+  const prevRun=runs.find(r=>r.routeName===run.routeName&&r.drivenKm>0);
+  if(saveThisRun){runs.unshift(run);runs.slice(8).forEach(r=>{delete r.track})}
   activeRun=null;
   openTimelinePopoverIndex=null;
   updateLandscapeRunMode();
@@ -3235,13 +3321,13 @@ function finishRun(autoCompleted=false){
   gpsInitialized=false;gpsLastAcceptedAt=0;gpsLastAcceptedKm=null;gpsLastAcceptedPosition=null;
   lastGpsAccuracy=999;lastGpsSpeed=0;filteredGpsHeading=null;lastZoomBand=null;pendingZoomBand=null;pendingZoomSince=0;lastZoomChangeAt=0;
   $('timer').textContent='00:00:00';
-  $('status').textContent=saveThisRun?'Route saved':'Route finished (not saved)';
+  $('status').textContent=(saveThisRun?'Route saved':'Route finished (not saved)')+(run.drivenKm>0?` · ${run.drivenKm.toFixed(1)} km ${DRV[currentLanguage()]||DRV.en}`:'')+(prevRun&&run.drivenKm>0?` · ${sgnK(run.drivenKm-prevRun.drivenKm)}, ${sgnT(run.total-prevRun.total)} ↔ ${prevRun.drivenKm.toFixed(1)} km`:'');
   $('startRun').disabled=false;
   $('pauseRun').disabled=true;
   $('pauseRun').textContent=d.pause||'Pause';
   $('checkpoint').disabled=true;
   $('finishRun').disabled=true;
-  $('checkpoint').textContent=d.arrive||'Arrived at next big point';
+  refreshCpButtons();
   $('progressText').textContent=d.noRoute||'No active route';
   $('progressPercent').textContent='0%';
   $('progressBar').style.width='0%';
@@ -3639,6 +3725,8 @@ function syncFloatingInfoPanels(){
   copy('etaFinish','etaFinishStandalone');
   copy('etaPace','etaPaceStandalone');
   {const pe=$('etaPace'),ps=$('etaPaceStandalone');if(pe&&ps)ps.className=pe.className.replace('run-eta-value','').trim()}
+  {const e=$('navTitleLandscape');if(e)e.dataset.len=e.textContent.trim().length>26?'long':''}
+  ['nextCheckpointKm','navRemainingStandalone','etaNextStandalone','etaFinishStandalone','etaPaceStandalone'].forEach(id=>{const e=$(id);if(e)e.dataset.len=e.textContent.trim().length>7?'long':''});
   const distanceText=$('navRoadDistance')?.textContent||'';
   const kmMatch=distanceText.match(/([0-9]+(?:[.,][0-9]+)?)\s*km\b/i);
   const metreMatch=distanceText.match(/([0-9]+(?:[.,][0-9]+)?)\s*m\b/i);
