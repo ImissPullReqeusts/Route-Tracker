@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Route Tracker</title>
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.20.0/dist/maplibre-gl.css">
 <style>
 :root{
@@ -973,6 +974,9 @@ body.landscape-running #runPanel #prevCheckpoint{min-height:calc(var(--u)*9.5)!i
 body.landscape-running #nextAddressPanel{height:calc(var(--u)*17)!important}
 body.landscape-running #navTitleLandscape{font-size:max(14px,calc(var(--u)*5.2))!important}
 body.landscape-running #navTitleLandscape[data-len="long"]{font-size:max(12px,calc(var(--u)*4))!important}
+#fsPill{position:fixed;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:2000;min-height:0;padding:7px 14px;border-radius:999px;background:rgba(15,27,43,.88);color:#fff;border:1px solid rgba(255,255,255,.28);font-size:13px;font-weight:700}
+#fsPill[hidden]{display:none!important}
+#buildTag{margin-left:8px;font-size:10px;opacity:.55;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -1923,7 +1927,7 @@ function refreshPoints(){
   points.forEach((p,i)=>{
     const actionsHtml=`<div class="stop-actions">
       <button class="small" type="button" data-stop-action="rename" data-index="${i}" title="${safe(d.rename)}">${safe(d.rename)}</button>
-      <button class="small" type="button" data-stop-action="address" data-index="${i}" title="${safe(d.address)}">${safe(d.address)}</button><button class="small" type="button" data-stop-action="here" data-index="${i}" title="Use my current location">📍</button>
+      <button class="small" type="button" data-stop-action="address" data-index="${i}" title="${safe(d.address)}">${safe(d.address)}</button><button class="small" type="button" data-stop-action="here" data-index="${i}" title="Use my current location">${(i===0&&localStorage.getItem('rct_live_start')==='1')?'📍✓':'📍'}</button>
       <button class="small" type="button" data-stop-action="radius" data-index="${i}" title="Arrival radius">${p.radiusMeters||25}m</button>
       ${p.group?'':`<button class="small" type="button" data-stop-action="toggle" data-index="${i}" title="Toggle checkpoint/dot">⇄</button>`}
       <button class="small warn" type="button" data-stop-action="remove" data-index="${i}" title="${safe(d.remove)}">×</button>
@@ -2290,6 +2294,7 @@ function sgnK(k){return (k<0?'−':'+')+Math.abs(k).toFixed(1)+' km'}
 function sgnT(ms){const x=Math.round(Math.abs(ms)/1000);return (ms<0?'−':'+')+Math.floor(x/60)+':'+String(x%60).padStart(2,'0')}
 async function setPointHere(i){
   if(activeRun)return alert('Route editing is locked during an active run.');
+  if(i===0){const on=localStorage.getItem('rct_live_start')!=='1';localStorage.setItem('rct_live_start',on?'1':'0');refreshPoints();return alert((LIVEM[currentLanguage()]||LIVEM.en)[on?0:1])}
   const p=points[i];if(!p)return;
   if(!navigator.geolocation)return alert('GPS is not available on this device.');
   const pos=await new Promise(res=>navigator.geolocation.getCurrentPosition(res,()=>res(null),{enableHighAccuracy:true,timeout:15000,maximumAge:5000}));
@@ -2339,7 +2344,7 @@ function updateProgress(){
   const remainingDisplay=$('navRemaining');
   if(remainingDisplay)remainingDisplay.textContent=`${remainingKm.toFixed(1)} km`;
   {const dm=(activeRun.drivenM||0)/1000;let t=`${doneKm.toFixed(2)} / ${totalKm.toFixed(2)} ${d.progressKm||'km completed'}`;
-   if(dm>0.05){const df=dm-doneKm;t+=` · ${dm.toFixed(1)} km ${DRV[currentLanguage()]||DRV.en}`+(Math.abs(df)>=0.3?` (${sgnK(df).replace(' km','')})`:'')}
+   if(dm>0.05&&activeRun.nextCp>0){const df=dm-Math.max(0,doneKm-(activeRun.joinKm||0));t+=` · ${dm.toFixed(1)} km ${DRV[currentLanguage()]||DRV.en}`+(Math.abs(df)>=0.3?` (${sgnK(df).replace(' km','')})`:'')}
    $('progressText').textContent=t}
   $('progressPercent').textContent=pct+'%';
   $('progressBar').style.width=pct+'%';
@@ -2450,6 +2455,15 @@ function completeNextSection(now=Date.now(),source='manual'){
   const idx=activeRun.nextCp,item=activeRun.sequence[idx];
   if(!item)return;
   const prev=activeRun.sequence[idx-1];
+  if(idx===0){   // arrived at the pickup: the real run starts now
+    activeRun.approachInfo={ms:now-activeRun.started,km:+((activeRun.drivenM||0)/1000).toFixed(1)};
+    Object.assign(activeRun,{started:now,lastSectionTime:now,pausedTotal:0,pausedAt:null,drivenM:0,drvRef:null,track:[],undo:[],nextCp:1,approach:false});
+    $('status').textContent=`${nextLabel(item)} ✓ · ${fmt(0)}`;
+    $('checkpoint').disabled=false;refreshCpButtons();
+    updateProgress();updateRunMarkers();renderTimelineNodes();renderComparison();updateRunEta();
+    if(lastGpsPosition)updateNavigation(lastGpsPosition,true);
+    return;
+  }
   const duration=now-activeRun.lastSectionTime;
   (activeRun.undo||(activeRun.undo=[])).push({nextCp:idx,lastSectionTime:activeRun.lastSectionTime,areaLen:activeRun.areaTimes.length,areaStartedAt:activeRun.areaStartedAt,partialStart:!!activeRun.partialStart,legAdded:!activeRun.partialStart});
   if(activeRun.partialStart)activeRun.partialStart=false;else activeRun.legs.push({
@@ -2521,7 +2535,7 @@ function samplePolylineAlong(coords,maxMeters,fromEnd=false){
 function updateNextTurnMarker(step,maneuver,followingStep,incomingStep){
   const m=step?.maneuver||{},type=m.type||'',mod=m.modifier||'',location=m.location;
   const isRoundabout=type==='roundabout'||type==='rotary'||type==='roundabout turn';
-  const isExitOrJunction=type==='off ramp'||type==='motorway exit'||type==='on ramp'||type==='ramp'||type==='end of road'||type==='fork'||type==='merge'||isRoundabout;
+  const isExitOrJunction=type==='off ramp'||type==='motorway exit'||type==='on ramp'||type==='ramp'||type==='end of road'||type==='fork'||type==='merge'||type==='exit roundabout'||type==='exit rotary'||isRoundabout;
   const isIntersectionTurn=type==='turn'&&mod!=='straight';
   if(!(isExitOrJunction||isIntersectionTurn)||!Array.isArray(location)||location.length<2||!Number.isFinite(Number(location[0]))||!Number.isFinite(Number(location[1]))){clearNextTurnMarker();return;}
   const markerLocation=location.map(Number);
@@ -3174,23 +3188,54 @@ function undoLastSection(){
   if(lastGpsPosition)updateNavigation(lastGpsPosition,true);
 }
 $('prevCheckpoint').onclick=undoLastSection;
+const APPT={"en": "Start from your current location?\nYou drive to the pickup first; the timer starts when you arrive there.\n\nOK = drive to pickup first\nCancel = I'm already on the route", "nl": "Starten vanaf je huidige locatie?\nJe rijdt eerst naar het ophaalpunt; de timer start zodra je daar bent.\n\nOK = eerst naar ophaalpunt\nAnnuleren = ik zit al op de route", "es": "¿Empezar desde tu ubicación actual?\nPrimero vas a la recogida; el cronómetro empieza al llegar.\n\nAceptar = primero a la recogida\nCancelar = ya estoy en la ruta", "de": "Von deinem aktuellen Standort starten?\nDu fährst zuerst zur Abholung; der Timer startet dort.\n\nOK = zuerst zur Abholung\nAbbrechen = ich bin schon auf der Route", "fr": "Partir de votre position actuelle ?\nVous allez d’abord au point de ramassage ; le chrono démarre à l’arrivée.\n\nOK = d’abord au ramassage\nAnnuler = je suis déjà sur l’itinéraire"},LIVEN={"en": "My location", "nl": "Mijn locatie", "es": "Mi ubicación", "de": "Mein Standort", "fr": "Ma position"},LIVEM={"en": ["Stop 1 now uses your current location when you start a run.", "Stop 1 uses its saved address again."], "nl": ["Stop 1 gebruikt nu je huidige locatie bij het starten van een run.", "Stop 1 gebruikt weer het opgeslagen adres."], "es": ["La parada 1 usará tu ubicación actual al iniciar.", "La parada 1 vuelve a su dirección guardada."], "de": ["Stopp 1 nutzt beim Start jetzt deinen Standort.", "Stopp 1 nutzt wieder die gespeicherte Adresse."], "fr": ["L’arrêt 1 utilise votre position au départ.", "L’arrêt 1 reprend son adresse enregistrée."]};
+const getPosOnce=()=>new Promise(res=>navigator.geolocation?navigator.geolocation.getCurrentPosition(res,()=>res(null),{enableHighAccuracy:true,timeout:8000,maximumAge:10000}):res(null));
+const FSL={"en": "⛶ Tap for fullscreen", "nl": "⛶ Tik voor volledig scherm", "es": "⛶ Toca para pantalla completa", "de": "⛶ Tippen für Vollbild", "fr": "⛶ Touchez pour le plein écran"};
+const fsRoot=document.documentElement,canFs=!!(fsRoot.requestFullscreen||fsRoot.webkitRequestFullscreen);
+const inFs=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+function enterFs(){try{const r=(fsRoot.requestFullscreen||fsRoot.webkitRequestFullscreen).call(fsRoot,{navigationUI:'hide'});if(r&&r.catch)r.catch(()=>{})}catch{}}
+const fsWanted=()=>canFs&&!!activeRun&&localStorage.getItem('rct_fs')!=='0';
+let fsPill=null;
+function fsCheck(){
+  if(!fsWanted()||inFs()){if(fsPill)fsPill.hidden=true;return}
+  if(!fsPill){fsPill=document.createElement('button');fsPill.id='fsPill';fsPill.type='button';fsPill.onclick=enterFs;document.body.appendChild(fsPill)}
+  fsPill.textContent=FSL[currentLanguage()]||FSL.en;fsPill.hidden=false;
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(fsCheck,300)});
+['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,fsCheck));
+addEventListener('pointerdown',()=>{if(fsWanted()&&!inFs())enterFs()},{capture:true,passive:true});
+setInterval(fsCheck,4000);
+document.querySelector('header')?.insertAdjacentHTML('beforeend','<span id="buildTag">v9 · 21 dec</span>');
 const MIDT={"en": "You are about {km} km into the route, between {a} and {b}.\n\nOK = start from here\nCancel = start at the first checkpoint", "nl": "Je bent ongeveer {km} km op de route, tussen {a} en {b}.\n\nOK = vanaf hier starten\nAnnuleren = starten bij het eerste checkpoint", "es": "Estás a unos {km} km de la ruta, entre {a} y {b}.\n\nAceptar = empezar desde aquí\nCancelar = empezar en el primer punto de control", "de": "Du bist etwa {km} km auf der Route, zwischen {a} und {b}.\n\nOK = von hier starten\nAbbrechen = am ersten Checkpoint starten", "fr": "Vous êtes à environ {km} km sur l’itinéraire, entre {a} et {b}.\n\nOK = partir d’ici\nAnnuler = partir du premier point de contrôle"};
 $('startRun').onclick=async()=>{
+  if(canFs&&localStorage.getItem('rct_fs')!=='0')enterFs();
   if(activeRun)return;
-  const seq=checkpoints();
+  let seq=checkpoints();
   if(seq.length<2)return alert('A route needs at least two major checkpoints/areas.');
   const typedName=$('routeName').value.trim(),matched=matchingSavedRoute();
   const routeName=matched||typedName||'Unnamed route';
   if(matched)$('routeName').value=matched;
+  // Stop 1 = my location: drive to the pickup (stop 2) first; the timed run starts there
+  let approach=false;
+  if(localStorage.getItem('rct_live_start')==='1'&&seq.length>=3){
+    approach=confirm(APPT[currentLanguage()]||APPT.en);
+    if(approach){
+      const p0=await getPosOnce();
+      if(!p0){alert('Could not get your location. Allow location access and try again.');return}
+      Object.assign(points[0],{lat:p0.coords.latitude,lon:p0.coords.longitude,name:LIVEN[currentLanguage()]||LIVEN.en,locality:''});
+      saveData();redrawMarkers();
+    }
+  }
   $('startRun').disabled=true;
   $('status').textContent='Preparing route distance…';
   await prepareRouteDistance();
+  if(approach)seq=seq.slice(1);
   const first=seq[0];
   // Start from where you are: find the section of the route you are in right now
   let startK=1,midStart=false,midKm=0;
   try{
     const pos=await new Promise(res=>navigator.geolocation?navigator.geolocation.getCurrentPosition(res,()=>res(null),{enableHighAccuracy:true,timeout:8000,maximumAge:10000}):res(null));
-    if(pos&&routeDistanceReady){
+    if(pos&&routeDistanceReady&&!approach){
       const pr=projectGpsToRoute({lat:pos.coords.latitude,lon:pos.coords.longitude});
       if(pr&&Number.isFinite(pr.distance)&&pr.distance<=2000){
         const kms=seq.map(x=>(routeCumulativeMeters[endpointIndex(x)]||0)/1000);
@@ -3210,7 +3255,9 @@ $('startRun').onclick=async()=>{
     lastSectionTime:Date.now(),
     pausedTotal:0,
     pausedAt:null,
-    nextCp:startK,
+    nextCp:approach?0:startK,
+    approach,
+    joinKm:midStart?midKm:0,
     partialStart:midStart,
     legs:[],
     areaTimes:[],
@@ -3229,7 +3276,7 @@ $('startRun').onclick=async()=>{
   $('checkpoint').disabled=false;
   $('finishRun').disabled=false;
   setFinishButtonLabel();
-  $('status').textContent=midStart?`Route started from your position (${midKm.toFixed(1)} km in) · GPS detection active`:`Route started at ${nextLabel(first)} · GPS detection active`;
+  $('status').textContent=approach?`${LIVEN[currentLanguage()]||LIVEN.en} → ${nextLabel(first)} · GPS`:midStart?`Route started from your position (${midKm.toFixed(1)} km in) · GPS detection active`:`Route started at ${nextLabel(first)} · GPS detection active`;
   refreshCpButtons();
   clockInterval=setInterval(()=>{
     $('timer').textContent=fmt(elapsedRun());
@@ -3238,7 +3285,7 @@ $('startRun').onclick=async()=>{
     updateRunEta();
   },1000);
   updateProgress();renderComparison();updateRunMarkers();updateRunEta();renderTimelineNodes();
-  $('navTitle').textContent=nextLabel(seq[startK]);
+  $('navTitle').textContent=nextLabel(seq[approach?0:startK]);
   setNavIcon('↑');
   $('navDistance').textContent=nt('waitGps');
   $('navInstruction').textContent='Directions will appear here.';
@@ -3305,6 +3352,8 @@ function finishRun(autoCompleted=false){
     completedSections:completedCount,
     totalSections:Math.max(0,cp.length-1),
     finishedAtCheckpoint:nextLabel(cp[activeRun.nextCp-1]||cp[0]),
+    approachKm:activeRun.approachInfo?.km||0,
+    approachMs:activeRun.approachInfo?.ms||0,
     track:activeRun.track||[],
     drivenKm:+((activeRun.drivenM||0)/1000).toFixed(2)
   };
