@@ -152,8 +152,9 @@ body[data-theme="dark"] .maplibregl-ctrl-group .maplibregl-ctrl-icon{filter:inve
 .maplibregl-ctrl-3d button{font:700 12px system-ui,sans-serif!important;letter-spacing:.02em;color:#1f2937!important}
 body[data-theme="dark"] .maplibregl-ctrl-3d button{color:#f9fafb!important}
 .maplibregl-ctrl-3d button[aria-pressed="true"]{background:#dbeafe!important;color:#1d4ed8!important}
-body[data-theme="dark"] .maplibregl-ctrl-3d button[aria-pressed="true"]{background:#1e3a5f!important;color:#bfdbfe!important}
-/* Compact horizontal map toolbar: zoom, orientation, 3D and theme stay together. */
+body[data-theme="dark"] .maplibregl-ctrl-3d button[aria-pressed="true"]{background:#1e3a5f!important;color:#bfdbfe!important}/* Compact horizontal map toolbar: zoom, orientation, 3D and theme stay together. */
+
+
 .maplibregl-ctrl-top-right .maplibregl-ctrl-group.route-map-toolbar{
   display:flex!important;flex-direction:row!important;align-items:stretch;
   border-radius:11px!important;overflow:hidden;gap:0;
@@ -230,9 +231,10 @@ body[data-theme="dark"] #navManeuverIcon{background:#1e4770;color:#7dd3fc}
 .run-timer-main h2{margin:0 0 6px;font-size:1.05rem}
 .landscape-theme-toggle{display:none}
 #timer{font-size:1.65rem;font-weight:800;font-variant-numeric:tabular-nums}
-#status{font-size:.85rem;line-height:1.3;color:var(--text-muted);margin:6px 0 8px}
+#status{font-size:.85rem;line-height:1.3;color:var(--text-muted);margin:6px 0 8px}/* Updated button layout: Pause/Resume & Finish side-by-side on Row 1, Complete spanning Row 2 */
 
-/* Updated button layout: Pause/Resume & Finish side-by-side on Row 1, Complete spanning Row 2 */
+
+
 #activeRunControls{
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
@@ -271,9 +273,10 @@ body.run-active #checkpoint:disabled{
   background:var(--surface-muted);
   color:var(--text-subtle);
   border-color:var(--border);
-}
+}/* Container-responsive compact labels when panel is resized narrow */
 
-/* Container-responsive compact labels when panel is resized narrow */
+
+
 .btn-label-short{display:none}
 @container (max-width:255px){
   #activeRunControls{gap:5px}
@@ -286,9 +289,10 @@ body.run-active #checkpoint:disabled{
   #navManeuverIcon{width:40px;height:40px;flex-basis:40px;font-size:1.35rem}
   #navDistance{font-size:1.15rem}
   #runEta{grid-template-columns:repeat(2,minmax(0,1fr))!important}
-}
+}/* Full-width bottom checkpoint timeline & progress bar */
 
-/* Full-width bottom checkpoint timeline & progress bar */
+
+
 .route-progress-footer{
   margin-top:10px;
   padding-top:9px;
@@ -523,7 +527,8 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
 @media(max-width:450px){
   .calendar-day{min-height:34px}
   .history-route>summary{font-size:.9rem}
-}
+}/* Movable landscape floating panel controls + full-width bottom checkpoint bar */
+
 
 @media (orientation:landscape) and (max-height:600px) and (max-width:1000px){
   body.landscape-running{overflow:hidden}
@@ -565,14 +570,16 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
     margin:0;
     padding:10px 12px;
   }
-  body.landscape-running .run-timer-main h2{font-size:14px;line-height:1.2;margin:0}
-  /* Keep the GPS ✓ / ✕ badge visible beside the title, clear of the A/lock tools. */
+  body.landscape-running .run-timer-main h2{font-size:14px;line-height:1.2;margin:0}/* Keep the GPS ✓ / ✕ badge visible beside the title, clear of the A/lock tools. */
+
+  
   body.landscape-running #runPanel .timer-heading-row{padding-right:44px;min-width:0}
   body.landscape-running #runPanel #gpsStatus{font-size:10px;padding:3px 5px;flex:0 0 auto}
   body.landscape-running #timer{font-size:clamp(24px,3.2vw,34px);line-height:1.12;margin-top:3px}
-  body.landscape-running .landscape-theme-toggle{display:none!important}
-  /* The GPS badge already shows active/inactive; keep verbose status messages
+  body.landscape-running .landscape-theme-toggle{display:none!important}/* The GPS badge already shows active/inactive; keep verbose status messages
      out of the compact driving panel so they cannot push the controls off-screen. */
+
+  
   body.landscape-running #status{display:none!important}
 
   body.landscape-running #status{
@@ -614,9 +621,10 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
     overflow:hidden;
     text-overflow:ellipsis;
     word-break:normal;
-  }
+  }/* Full-width bottom dock for the progress bar & interactive checkpoint nodes */
 
-  /* Full-width bottom dock for the progress bar & interactive checkpoint nodes */
+
+  
   body.landscape-running .route-progress-footer{
     position:fixed;
     left:8px;
@@ -742,10 +750,11 @@ body[data-theme="dark"] .history-compare-summary .delta.slower{color:#f87171}
   body.landscape-running .maplibregl-ctrl-bottom-right{bottom:54px}
   body.landscape-running .floating-info-panel .info-panel-label,
   body.landscape-running #navTitleLandscape{padding-right:18px}
-}
+}/* Independent navigation information panels (portrait remains in the existing layout). */
 
 
-/* Independent navigation information panels (portrait remains in the existing layout). */
+
+
 .floating-info-panel{display:contents}
 body:not(.landscape-running) .floating-info-panel{display:none!important}
 #navTitleLandscape{font-size:clamp(9px,5.2cqi,18px);font-weight:800;line-height:1.18;overflow-wrap:anywhere}
@@ -808,9 +817,10 @@ body:not(.landscape-running) .floating-info-panel{display:none!important}
  body.landscape-running .panel-floating #navTitleLandscape{padding-right:30px}
  body.landscape-running .panel-floating #navInstruction{display:block;-webkit-line-clamp:unset;overflow-wrap:anywhere;white-space:normal;min-width:0;max-width:100%}
  body.landscape-running #runPanel,body.landscape-running #navCard{height:auto;min-height:0;max-height:none;overflow:auto}
-}
+}/* ---- v2 refresh: road-sign nav card, bigger run mode, new arrows ---- */
 
-/* ---- v2 refresh: road-sign nav card, bigger run mode, new arrows ---- */
+
+
 :root{--r:16px;--sign:#0b4a94;--sign-dim:#b6d1f5}
 body[data-theme="dark"]{--sign:#0e3f78}
 .panel{border-radius:var(--r);box-shadow:0 1px 2px rgba(15,27,43,.06),0 10px 26px -14px rgba(15,27,43,.22)}
@@ -838,13 +848,13 @@ body.run-active:not(.landscape-running) #routeProgressFooter{order:4}
 body.run-active #checkpoint{min-height:58px}
 .gps-arrow{width:44px;height:44px;transition:transform .35s linear;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))}
 .gps-arrow svg{display:block}
-@media (prefers-reduced-motion:reduce){.gps-arrow{transition:none}}
+@media (prefers-reduced-motion:reduce){.gps-arrow{transition:none}}/* v3: landscape panel tools never cover text; unlocked panels clip so tools/handle stay put */
+
 body.landscape-running .floating-info-panel .info-panel-label,body.landscape-running #navTitleLandscape{padding-right:0}
 body:not(.landscape-running) #runEta .run-eta-value.faster{color:#86efac}
 body:not(.landscape-running) #runEta .run-eta-value.slower{color:#fca5a5}
-body:not(.landscape-running) #runEta .run-eta-value.same{color:#fde047}
+body:not(.landscape-running) #runEta .run-eta-value.same{color:#fde047}/* ===== v4: fixed layouts (no drag/lock/resize), scales with screen via --u ===== */
 
-/* ===== v4: fixed layouts (no drag/lock/resize){display:none!important}
 body.landscape-running{--u:min(1dvh,.5vw);--lw:clamp(200px,34vw,310px);--sw:clamp(240px,36vw,360px);--wa:calc((var(--sw) - 10px)/3);--wb:calc((var(--sw) - 5px)/2);--th:calc(var(--u)*12);--base:calc(var(--u)*14.5 + 12px)}
 body.landscape-running :is(#nextAddressPanel,#nextDistancePanel,#finishDistancePanel,#nextArrivalPanel,#arrivalPanel,#pacePanel){position:absolute!important;top:auto!important;left:auto!important;height:var(--th)!important;box-sizing:border-box;margin:0!important;padding:4px 8px!important;display:flex!important;flex-direction:column;justify-content:center;overflow:hidden!important;border-radius:12px;outline:0!important}
 body.landscape-running #nextAddressPanel{right:8px!important;width:var(--sw)!important;height:calc(var(--u)*15)!important;bottom:calc(var(--base) + 2*var(--th) + 10px)!important}
@@ -867,8 +877,9 @@ body.landscape-running #runPanel .run-timer-main h2{font-size:max(10px,calc(var(
 body.landscape-running #runPanel #timer{font-size:max(24px,calc(var(--u)*9))!important;line-height:1.05!important;margin:0!important}
 body.landscape-running #runPanel #activeRunControls{gap:4px!important;margin-top:4px!important}
 body.landscape-running #runPanel #activeRunControls button{min-height:calc(var(--u)*8.5)!important;font-size:max(11px,calc(var(--u)*3.2))!important;padding:3px 6px!important}
-body.landscape-running #runPanel #checkpoint{min-height:calc(var(--u)*9.5)!important;font-size:max(11px,calc(var(--u)*3.3))!important;white-space:normal!important;line-height:1.12!important}
-/* portrait while running: one fixed screen = nav, map (takes the slack), timer + buttons, progress */
+body.landscape-running #runPanel #checkpoint{min-height:calc(var(--u)*9.5)!important;font-size:max(11px,calc(var(--u)*3.3))!important;white-space:normal!important;line-height:1.12!important}/* portrait while running: one fixed screen = nav, map (takes the slack), timer + buttons, progress */
+
+
 body.run-active:not(.landscape-running){overflow:hidden}
 body.run-active:not(.landscape-running) .map-panel{position:fixed;inset:0;z-index:1200;width:auto;max-width:none;margin:0;border:0;border-radius:0;box-shadow:none;background:var(--bg);padding:max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom));gap:8px;overflow:hidden}
 body.run-active:not(.landscape-running) .map-panel #map{flex:1 1 0;height:auto;min-height:140px;border-radius:14px}
@@ -881,9 +892,10 @@ body.run-active:not(.landscape-running) #runPanel #timer{font-size:2rem;line-hei
 body.run-active:not(.landscape-running) :is(#status,#runComparison,#timingHint,#startRun,.map-panel>p){display:none!important}
 body.run-active:not(.landscape-running) #activeRunControls{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
 body.run-active:not(.landscape-running) #checkpoint{grid-column:1/-1;min-height:52px}
-body.run-active:not(.landscape-running) .route-progress-footer{flex:none;margin:0;position:static}
+body.run-active:not(.landscape-running) .route-progress-footer{flex:none;margin:0;position:static}/* ===== v5: tighter landscape - left stack hugs content, stats form one instrument cluster ===== */
 
-/* ===== v5: tighter landscape - left stack hugs content, stats form one instrument cluster ===== */
+
+
 #leftStack{display:contents}
 body.landscape-running{--lw:clamp(190px,30vw,270px);--th:calc(var(--u)*11);--wa:calc(var(--sw)/3);--wb:calc(var(--sw)/2);--base:calc(var(--u)*14.5 + 10px)}
 body.landscape-running #leftStack{position:absolute;top:8px;left:8px;width:var(--lw);display:flex;flex-direction:column;gap:5px;z-index:6}
@@ -898,9 +910,10 @@ body.landscape-running #nextArrivalPanel{right:calc(8px + var(--wb))!important;b
 body.landscape-running #arrivalPanel{border-radius:0 0 14px 0!important}
 
 body.landscape-running #navRoadDistance{display:none!important}
-body.landscape-running [data-len="long"]{font-size:max(11px,calc(var(--u)*3.8))!important}
+body.landscape-running [data-len="long"]{font-size:max(11px,calc(var(--u)*3.8))!important}/* v6: Previous/Next buttons, bigger next address */
 
-/* v6: Previous/Next buttons, bigger next address */
+
+
 #activeRunControls{grid-template-columns:repeat(6,minmax(0,1fr))!important}
 #activeRunControls #startRun{grid-column:1/-1;order:0}
 #activeRunControls #pauseRun,#activeRunControls #finishRun{grid-column:span 3;order:1}
@@ -915,6 +928,7 @@ body.landscape-running #navTitleLandscape[data-len="long"]{font-size:max(12px,ca
 #fsPill[hidden]{display:none!important}
 #buildTag{margin-left:8px;font-size:10px;opacity:.55;white-space:nowrap}
 .panel-custom-tools,.panel-resize-handle{display:none!important}
+body.landscape-running [data-len="long"]:not(#navTitleLandscape){font-size:max(10px,calc(var(--u)*3.1))!important;white-space:normal!important;line-height:1.05!important}
 </style>
 </head>
 <body>
@@ -3118,7 +3132,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,fsCheck));
 addEventListener('pointerdown',()=>{if(fsWanted()&&!inFs())enterFs()},{capture:true,passive:true});
 setInterval(fsCheck,4000);
-document.querySelector('header')?.insertAdjacentHTML('beforeend','<span id="buildTag">v15 · 22 dec</span>');
+document.querySelector('header')?.insertAdjacentHTML('beforeend','<span id="buildTag">v16 · 22 dec</span>');
 const RESTORED={"en": "Run restored after reload", "nl": "Run hersteld na herladen", "es": "Ruta restaurada tras recargar", "de": "Lauf nach Neuladen wiederhergestellt", "fr": "Parcours restauré après rechargement"};
 // Refresh protection: the running state is saved every 3 s and restored if the page is reloaded or discarded
 function saveActiveRun(){
