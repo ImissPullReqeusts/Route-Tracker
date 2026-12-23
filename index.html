@@ -2414,7 +2414,7 @@ function completeNextSection(now=Date.now(),source='manual'){
 
 function targetForActive(){if(!activeRun)return null;return activeRun.sequence[activeRun.nextCp]||null}
 function clearNextTurnMarker(){
-  turnArrowCoords=null;
+  turnArrowCoords=null;turnArrowSrc=null;
   try{if(map.getSource('rt-turn'))drawTurnArrow()}catch{}
 }
 function bearingBetweenCoordinates(a,b){
@@ -2444,13 +2444,27 @@ function samplePolylineAlong(coords,maxMeters,fromEnd=false){
   }
   return fromEnd?out.reverse():out;
 }
-function updateNextTurnMarker(step,maneuver,followingStep,incomingStep){
+function updateNextTurnMarker(step,maneuver,followingStep,incomingStep,routeCoords){
   const m=step?.maneuver||{},type=m.type||'',mod=m.modifier||'',location=m.location;
   const isRoundabout=type==='roundabout'||type==='rotary'||type==='roundabout turn';
   const isExitOrJunction=type==='off ramp'||type==='motorway exit'||type==='on ramp'||type==='ramp'||type==='end of road'||type==='fork'||type==='merge'||type==='exit roundabout'||type==='exit rotary'||isRoundabout;
   const isIntersectionTurn=type==='turn'&&mod!=='straight';
   if(!(isExitOrJunction||isIntersectionTurn)||!Array.isArray(location)||location.length<2||!Number.isFinite(Number(location[0]))||!Number.isFinite(Number(location[1]))){clearNextTurnMarker();return;}
   const markerLocation=location.map(Number);
+  if(Array.isArray(routeCoords)&&routeCoords.length>2){
+    let idx=0,bd=Infinity;
+    routeCoords.forEach((c,i)=>{const d=(c[0]-markerLocation[0])**2+(c[1]-markerLocation[1])**2;if(d<bd){bd=d;idx=i}});
+    if(Math.sqrt(bd)<0.0006){
+      let minFwd=0;
+      if(isRoundabout){
+        const oc=step?.geometry?.coordinates||[];
+        if(oc.length>1){const last=oc[oc.length-1];let j=idx,b2=Infinity;
+          for(let i=idx;i<routeCoords.length;i++){const d=(routeCoords[i][0]-last[0])**2+(routeCoords[i][1]-last[1])**2;if(d<b2){b2=d;j=i}}
+          minFwd=pathLen(routeCoords,idx,j)+30}
+      }
+      turnArrowSrc={coords:routeCoords,idx,minFwd};turnArrowCoords=true;drawTurnArrow();return;
+    }
+  }
   const inCoords=(incomingStep?.geometry?.coordinates||[]).filter(c=>Array.isArray(c)&&c.length>=2&&Number.isFinite(Number(c[0]))&&Number.isFinite(Number(c[1])));
   const outCoords=(step?.geometry?.coordinates||[]).filter(c=>Array.isArray(c)&&c.length>=2&&Number.isFinite(Number(c[0]))&&Number.isFinite(Number(c[1])));
   const exitCoords=(followingStep?.geometry?.coordinates||[]).filter(c=>Array.isArray(c)&&c.length>=2&&Number.isFinite(Number(c[0]))&&Number.isFinite(Number(c[1])));
@@ -2481,10 +2495,37 @@ function updateNextTurnMarker(step,maneuver,followingStep,incomingStep){
     append(startsAtJunction?routeThrough.slice(1):routeThrough);
   }
   if(combined.length<2){clearNextTurnMarker();return;}
-  turnArrowCoords=combined;drawTurnArrow();
+  turnArrowSrc=null;turnArrowCoords=combined;drawTurnArrow();
 }
-let turnArrowCoords=null,gpsArrowEl=null,gpsArrowAngle=0;
-const TURN_LAYERS=['rt-turn-casing','rt-turn-fill','rt-turn-head'];
+let turnArrowCoords=null,turnArrowSrc=null,gpsArrowEl=null,gpsArrowAngle=0;
+// Turn arrow v2: cut straight from the live route line (so it always matches the purple line), with a length that
+// stays ~constant ON SCREEN (pixels -> metres at the current zoom) instead of a fixed number of metres.
+const llOf=c=>({lat:c[1],lon:c[0]});
+function pathLen(c,a,b){let t=0;for(let i=a;i<b;i++)t+=distanceM(llOf(c[i]),llOf(c[i+1]));return t}
+function lineSlice(c,idx,backM,fwdM){
+  const fwd=[c[idx]];let acc=0,i=idx;
+  while(i<c.length-1&&acc<fwdM){const d=distanceM(llOf(c[i]),llOf(c[i+1]));
+    if(d>0&&acc+d>=fwdM){const t=(fwdM-acc)/d;fwd.push([c[i][0]+(c[i+1][0]-c[i][0])*t,c[i][1]+(c[i+1][1]-c[i][1])*t]);break}
+    fwd.push(c[i+1]);acc+=d;i++}
+  const back=[];acc=0;i=idx;
+  while(i>0&&acc<backM){const d=distanceM(llOf(c[i]),llOf(c[i-1]));
+    if(d>0&&acc+d>=backM){const t=(backM-acc)/d;back.unshift([c[i][0]+(c[i-1][0]-c[i][0])*t,c[i][1]+(c[i-1][1]-c[i][1])*t]);break}
+    back.unshift(c[i-1]);acc+=d;i--}
+  return [...back,...fwd];
+}
+function headBearing(sm){
+  const n=sm.length,tip=sm[n-1];let acc=0,i=n-1;
+  while(i>0){const d=distanceM(llOf(sm[i]),llOf(sm[i-1]));if(acc+d>=6||i===1){const t=d>0?Math.min(1,(6-acc)/d):1;const p=[sm[i][0]+(sm[i-1][0]-sm[i][0])*t,sm[i][1]+(sm[i-1][1]-sm[i][1])*t];return bearingBetweenCoordinates(p,tip)}acc+=d;i--}
+  return bearingBetweenCoordinates(sm[0],tip);
+}
+function currentTurnCoords(){
+  const s=turnArrowSrc;if(!s)return null;
+  const mpp=78271.517*Math.cos(s.coords[s.idx][1]*Math.PI/180)/Math.pow(2,map.getZoom());
+  return lineSlice(s.coords,s.idx,Math.min(150,Math.max(18,60*mpp)),Math.min(400,Math.max(s.minFwd||0,28,90*mpp)));
+}
+map.on('zoomend',()=>{if(turnArrowSrc)drawTurnArrow()});
+
+const TURN_LAYERS=['rt-turn-halo','rt-turn-casing','rt-turn-fill','rt-turn-head'];
 function styleReady(){try{return map.isStyleLoaded()||!!(map.style&&map.style._loaded)}catch{return false}}
 function raiseTurnArrow(){TURN_LAYERS.forEach(id=>{try{if(map.getLayer(id))map.moveLayer(id)}catch{}})}
 function smoothLine(p,n=2){for(let k=0;k<n;k++){const o=[p[0]];for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1];o.push([.75*a[0]+.25*b[0],.75*a[1]+.25*b[1]],[.25*a[0]+.75*b[0],.25*a[1]+.75*b[1]])}o.push(p[p.length-1]);p=o}return p}
@@ -2492,24 +2533,27 @@ function smoothLine(p,n=2){for(let k=0;k<n;k++){const o=[p[0]];for(let i=0;i<p.l
 function drawTurnArrow(){
   if(!styleReady()){setTimeout(drawTurnArrow,300);return}
   try{
-    const c=turnArrowCoords,ok=Array.isArray(c)&&c.length>1,sm=ok?smoothLine(c):[];
+    const c=turnArrowSrc?currentTurnCoords():turnArrowCoords,ok=Array.isArray(c)&&c.length>1,sm=ok?smoothLine(c):[];
     const fc={type:'FeatureCollection',features:ok?[
       {type:'Feature',properties:{},geometry:{type:'LineString',coordinates:sm}},
-      {type:'Feature',properties:{b:bearingBetweenCoordinates(sm[sm.length-2],sm[sm.length-1])},geometry:{type:'Point',coordinates:sm[sm.length-1]}}]:[]};
+      {type:'Feature',properties:{b:headBearing(sm)},geometry:{type:'Point',coordinates:sm[sm.length-1]}}]:[]};
     const src=map.getSource('rt-turn');
     if(src){src.setData(fc);return}
     if(!ok)return;
-    if(!map.hasImage('rt-arrowhead')){
+    if(!map.hasImage('rt-arrowhead2')){
       const s=96,cv=document.createElement('canvas');cv.width=cv.height=s;const g=cv.getContext('2d');
-      g.lineJoin='round';g.lineWidth=10;g.strokeStyle='#17212d';g.fillStyle='#fff';
-      g.beginPath();g.moveTo(48,6);g.lineTo(88,86);g.lineTo(8,86);g.closePath();g.stroke();g.fill();
-      map.addImage('rt-arrowhead',g.getImageData(0,0,s,s),{pixelRatio:2});
+      g.lineJoin='round';g.fillStyle='#fff';
+      g.beginPath();g.moveTo(48,14);g.lineTo(82,80);g.lineTo(14,80);g.closePath();
+      g.lineWidth=26;g.strokeStyle='rgba(255,255,255,.6)';g.stroke();
+      g.lineWidth=18;g.strokeStyle='#0b1220';g.stroke();g.fill();
+      map.addImage('rt-arrowhead2',g.getImageData(0,0,s,s),{pixelRatio:2});
     }
     map.addSource('rt-turn',{type:'geojson',data:fc});
     const line=['==',['geometry-type'],'LineString'],lay={'line-join':'round','line-cap':'butt'};
-    map.addLayer({id:'rt-turn-casing',type:'line',source:'rt-turn',filter:line,layout:lay,paint:{'line-color':'#17212d','line-width':['interpolate',['linear'],['zoom'],12,12,16,20,19,30]}});
+    map.addLayer({id:'rt-turn-halo',type:'line',source:'rt-turn',filter:line,layout:lay,paint:{'line-color':'#ffffff','line-opacity':.55,'line-width':['interpolate',['linear'],['zoom'],12,18,16,32,19,50]}});
+    map.addLayer({id:'rt-turn-casing',type:'line',source:'rt-turn',filter:line,layout:lay,paint:{'line-color':'#0b1220','line-width':['interpolate',['linear'],['zoom'],12,14,16,26,19,40]}});
     map.addLayer({id:'rt-turn-fill',type:'line',source:'rt-turn',filter:line,layout:lay,paint:{'line-color':'#ffffff','line-width':['interpolate',['linear'],['zoom'],12,7,16,13,19,21]}});
-    map.addLayer({id:'rt-turn-head',type:'symbol',source:'rt-turn',filter:['==',['geometry-type'],'Point'],layout:{'icon-image':'rt-arrowhead','icon-rotate':['get','b'],'icon-rotation-alignment':'map','icon-pitch-alignment':'map','icon-allow-overlap':true,'icon-ignore-placement':true,'icon-size':['interpolate',['linear'],['zoom'],12,.6,16,.8,19,1.2]}});
+    map.addLayer({id:'rt-turn-head',type:'symbol',source:'rt-turn',filter:['==',['geometry-type'],'Point'],layout:{'icon-image':'rt-arrowhead2','icon-rotate':['get','b'],'icon-rotation-alignment':'map','icon-pitch-alignment':'map','icon-allow-overlap':true,'icon-ignore-placement':true,'icon-size':['interpolate',['linear'],['zoom'],12,.72,16,.95,19,1.4]}});
   }catch(err){console.warn('Turn arrow error:',err)}
 }
 // Maneuver pictograms (SVG, parametric) instead of text glyphs.
@@ -2883,7 +2927,7 @@ function updateNavigation(here,force){
       const followingStep=nextStepIndex>=0?steps[nextStepIndex+1]:null;
       const approach=nextStep===depart?(Number(route.distance)||0):(Number(depart?.distance)||0);
       const maneuver=maneuverPresentation(nextStep,approach,followingStep,depart);
-      updateNextTurnMarker(nextStep,maneuver,followingStep,depart);
+      updateNextTurnMarker(nextStep,maneuver,followingStep,depart,route.geometry?.coordinates);
       const roadMeters=Number(route.distance)||0;
       activeRun.liveToNextMeters=roadMeters;
       activeRun.liveToNextAt=Date.now();
@@ -3132,7 +3176,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,fsCheck));
 addEventListener('pointerdown',()=>{if(fsWanted()&&!inFs())enterFs()},{capture:true,passive:true});
 setInterval(fsCheck,4000);
-document.querySelector('header')?.insertAdjacentHTML('beforeend','<span id="buildTag">v16 · 22 dec</span>');
+document.querySelector('header')?.insertAdjacentHTML('beforeend','<span id="buildTag">v18 · 22 dec</span>');
 const RESTORED={"en": "Run restored after reload", "nl": "Run hersteld na herladen", "es": "Ruta restaurada tras recargar", "de": "Lauf nach Neuladen wiederhergestellt", "fr": "Parcours restauré après rechargement"};
 // Refresh protection: the running state is saved every 3 s and restored if the page is reloaded or discarded
 function saveActiveRun(){
