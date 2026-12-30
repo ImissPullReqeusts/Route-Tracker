@@ -929,6 +929,7 @@ body.landscape-running #navTitleLandscape[data-len="long"]{font-size:max(12px,ca
 #buildTag{margin-left:8px;font-size:10px;opacity:.55;white-space:nowrap}
 .panel-custom-tools,.panel-resize-handle{display:none!important}
 body.landscape-running [data-len="long"]:not(#navTitleLandscape){font-size:max(10px,calc(var(--u)*3.1))!important;white-space:normal!important;line-height:1.05!important}
+body.landscape-running #navCard #navDistance[data-len="long"]{font-size:max(15px,calc(var(--u)*5))!important}
 </style>
 </head>
 <body>
@@ -2452,16 +2453,19 @@ function updateNextTurnMarker(step,maneuver,followingStep,incomingStep,routeCoor
   if(!(isExitOrJunction||isIntersectionTurn)||!Array.isArray(location)||location.length<2||!Number.isFinite(Number(location[0]))||!Number.isFinite(Number(location[1]))){clearNextTurnMarker();return;}
   const markerLocation=location.map(Number);
   if(Array.isArray(routeCoords)&&routeCoords.length>2){
-    let idx=0,bd=Infinity;
-    routeCoords.forEach((c,i)=>{const d=(c[0]-markerLocation[0])**2+(c[1]-markerLocation[1])**2;if(d<bd){bd=d;idx=i}});
+    // earliest vertex that is (almost) as close as the closest one: avoids jumping to a later pass of crossing lanes
+    let bd=Infinity;
+    routeCoords.forEach(c=>{const d=(c[0]-markerLocation[0])**2+(c[1]-markerLocation[1])**2;if(d<bd)bd=d});
+    const idx=routeCoords.findIndex(c=>((c[0]-markerLocation[0])**2+(c[1]-markerLocation[1])**2)<=bd*2.25+2.5e-9);
     if(Math.sqrt(bd)<0.0006){
       let minFwd=0;
       if(isRoundabout){
         const oc=step?.geometry?.coordinates||[];
         if(oc.length>1){const last=oc[oc.length-1];let j=idx,b2=Infinity;
           for(let i=idx;i<routeCoords.length;i++){const d=(routeCoords[i][0]-last[0])**2+(routeCoords[i][1]-last[1])**2;if(d<b2){b2=d;j=i}}
-          minFwd=pathLen(routeCoords,idx,j)+30}
+          {const pl=pathLen(routeCoords,idx,j),st=distanceM({lat:markerLocation[1],lon:markerLocation[0]},{lat:last[1],lon:last[0]});minFwd=(pl>180||pl>st*2.5+60)?0:Math.min(220,pl+30)}}
       }
+      window.__turnDbg={type,mod,loc:markerLocation,idx,minFwd,step:(step?.geometry?.coordinates||[]).slice(0,40),route:routeCoords.slice(Math.max(0,idx-15),idx+45)};
       turnArrowSrc={coords:routeCoords,idx,minFwd};turnArrowCoords=true;drawTurnArrow();return;
     }
   }
@@ -2835,8 +2839,30 @@ function formatDestinations(raw,maxItems=2){
 }
 
 const NAVT={"en": {"left": "Turn left", "right": "Turn right", "slightleft": "Keep left", "slightright": "Keep right", "sharpleft": "Sharp left", "sharpright": "Sharp right", "uturn": "Turn around when possible", "cont": "Continue", "arrive": "You are at the checkpoint", "rbExit": "Take the {o} exit", "rbAny": "Take the correct roundabout exit", "onto": "Onto {r}", "exitNum": "Take exit {x}", "exit": "Take the exit", "towards": "Towards {d}", "follow": "Follow the road", "followRoute": "Follow route", "inM": "In {n} m", "inKm": "In {n} km", "atCp": "At checkpoint", "done": "Route completed", "waitGps": "Waiting for GPS…", "contRoute": "Continue along the route", "calc": "Calculating…", "calcDir": "Calculating directions…", "checkRoad": "Checking your road direction…", "curRoad": "the current road", "contOn": "Continue on {r}", "toCp": "{d} to checkpoint by road", "unavail": "Directions unavailable", "followLine": "Follow the highlighted route"}, "nl": {"left": "Sla linksaf", "right": "Sla rechtsaf", "slightleft": "Houd links aan", "slightright": "Houd rechts aan", "sharpleft": "Scherp links", "sharpright": "Scherp rechts", "uturn": "Keer om zodra het kan", "cont": "Ga door", "arrive": "Je bent bij het checkpoint", "rbExit": "Neem de {o} afslag", "rbAny": "Neem de juiste afslag op de rotonde", "onto": "Naar {r}", "exitNum": "Neem afslag {x}", "exit": "Neem de afslag", "towards": "Richting {d}", "follow": "Volg de weg", "followRoute": "Volg de route", "inM": "Over {n} m", "inKm": "Over {n} km", "atCp": "Bij checkpoint", "done": "Route voltooid", "waitGps": "Wachten op GPS…", "contRoute": "Volg de route verder", "calc": "Berekenen…", "calcDir": "Route berekenen…", "checkRoad": "Rijrichting controleren…", "curRoad": "de huidige weg", "contOn": "Ga verder op {r}", "toCp": "{d} tot checkpoint over de weg", "unavail": "Navigatie niet beschikbaar", "followLine": "Volg de gemarkeerde route"}, "es": {"left": "Gira a la izquierda", "right": "Gira a la derecha", "slightleft": "Mantente a la izquierda", "slightright": "Mantente a la derecha", "sharpleft": "Giro cerrado a la izquierda", "sharpright": "Giro cerrado a la derecha", "uturn": "Da la vuelta cuando puedas", "cont": "Continúa", "arrive": "Estás en el punto de control", "rbExit": "Toma la {o} salida", "rbAny": "Toma la salida correcta de la rotonda", "onto": "Hacia {r}", "exitNum": "Toma la salida {x}", "exit": "Toma la salida", "towards": "Dirección {d}", "follow": "Sigue la carretera", "followRoute": "Sigue la ruta", "inM": "En {n} m", "inKm": "En {n} km", "atCp": "En el punto de control", "done": "Ruta completada", "waitGps": "Esperando GPS…", "contRoute": "Continúa por la ruta", "calc": "Calculando…", "calcDir": "Calculando indicaciones…", "checkRoad": "Comprobando tu dirección…", "curRoad": "la vía actual", "contOn": "Continúa por {r}", "toCp": "{d} hasta el punto de control por carretera", "unavail": "Indicaciones no disponibles", "followLine": "Sigue la ruta marcada"}, "de": {"left": "Links abbiegen", "right": "Rechts abbiegen", "slightleft": "Links halten", "slightright": "Rechts halten", "sharpleft": "Scharf links", "sharpright": "Scharf rechts", "uturn": "Wenn möglich wenden", "cont": "Weiterfahren", "arrive": "Du bist am Checkpoint", "rbExit": "Nimm die {o} Ausfahrt", "rbAny": "Nimm die richtige Ausfahrt im Kreisverkehr", "onto": "Auf {r}", "exitNum": "Nimm Ausfahrt {x}", "exit": "Nimm die Ausfahrt", "towards": "Richtung {d}", "follow": "Der Straße folgen", "followRoute": "Der Route folgen", "inM": "In {n} m", "inKm": "In {n} km", "atCp": "Am Checkpoint", "done": "Route abgeschlossen", "waitGps": "Warte auf GPS…", "contRoute": "Der Route weiter folgen", "calc": "Berechne…", "calcDir": "Route wird berechnet…", "checkRoad": "Fahrtrichtung wird geprüft…", "curRoad": "die aktuelle Straße", "contOn": "Weiter auf {r}", "toCp": "{d} bis zum Checkpoint über die Straße", "unavail": "Navigation nicht verfügbar", "followLine": "Der markierten Route folgen"}, "fr": {"left": "Tournez à gauche", "right": "Tournez à droite", "slightleft": "Serrez à gauche", "slightright": "Serrez à droite", "sharpleft": "Virage serré à gauche", "sharpright": "Virage serré à droite", "uturn": "Faites demi-tour dès que possible", "cont": "Continuez", "arrive": "Vous êtes au point de contrôle", "rbExit": "Prenez la {o} sortie", "rbAny": "Prenez la bonne sortie du rond-point", "onto": "Vers {r}", "exitNum": "Prenez la sortie {x}", "exit": "Prenez la sortie", "towards": "Direction {d}", "follow": "Suivez la route", "followRoute": "Suivez l’itinéraire", "inM": "Dans {n} m", "inKm": "Dans {n} km", "atCp": "Au point de contrôle", "done": "Itinéraire terminé", "waitGps": "En attente du GPS…", "contRoute": "Continuez sur l’itinéraire", "calc": "Calcul…", "calcDir": "Calcul de l’itinéraire…", "checkRoad": "Vérification de votre direction…", "curRoad": "la route actuelle", "contOn": "Continuez sur {r}", "toCp": "{d} jusqu’au point de contrôle par la route", "unavail": "Itinéraire indisponible", "followLine": "Suivez l’itinéraire en surbrillance"}};
+Object.assign(NAVT.en,{toGo:'{n} m to go',arrL:'Address on your left',arrR:'Address on your right'});
+Object.assign(NAVT.nl,{toGo:'Nog {n} m',arrL:'Adres aan je linkerkant',arrR:'Adres aan je rechterkant'});
+Object.assign(NAVT.es,{toGo:'Faltan {n} m',arrL:'Dirección a tu izquierda',arrR:'Dirección a tu derecha'});
+Object.assign(NAVT.de,{toGo:'Noch {n} m',arrL:'Adresse links',arrR:'Adresse rechts'});
+Object.assign(NAVT.fr,{toGo:'Encore {n} m',arrL:'Adresse à votre gauche',arrR:'Adresse à votre droite'});
 function ordN(n){const l=currentLanguage();return l==='nl'?n+'e':l==='es'?n+'.ª':l==='de'?n+'.':l==='fr'?(n===1?'1re':n+'e'):n+(n===1?'st':n===2?'nd':n===3?'rd':'th')}
 function nt(k,v){const s=(NAVT[currentLanguage()]||NAVT.en)[k]||NAVT.en[k]||k;return s.replace(/\{(\w+)\}/g,(_,n)=>(v&&v[n]!=null)?v[n]:'')}
+function pickPlannedRoute(routes,here){
+  if(!routes||routes.length<2||!routeDistanceReady||!activeRun)return routes[0];
+  try{
+    const seq=activeRun.sequence,pI=endpointIndex(seq[Math.max(0,activeRun.nextCp-1)]),nI=endpointIndex(seq[activeRun.nextCp]);
+    const range={min:(routeCumulativeMeters[pI]||0)/1000-.3,max:(routeCumulativeMeters[nI]||0)/1000+.3};
+    const score=r=>{
+      const c=r.geometry?.coordinates||[];let acc=0,nextS=0,sum=0,n=0;
+      for(let i=0;i<c.length&&acc<700;i++){
+        if(i>0)acc+=distanceM(llOf(c[i-1]),llOf(c[i]));
+        if(acc>=nextS){const pr=projectGpsToRoute({lat:c[i][1],lon:c[i][0]},range);sum+=Math.min(200,Number.isFinite(pr.distance)?pr.distance:200);n++;nextS+=35}
+      }
+      return n?sum/n:Infinity;
+    };
+    const sc=routes.map(score),best=sc.indexOf(Math.min(...sc));
+    return (sc[best]<40&&sc[best]<sc[0]-10)?routes[best]:routes[0];
+  }catch{return routes[0]}
+}
 function maneuverPresentation(step,approachMeters,followingStep,currentRoadStep){
   const m=step?.maneuver||{},type=m.type||'continue',mod=m.modifier||'';
   const turnNames={left:nt('left'),right:nt('right'),'slight left':nt('slightleft'),'slight right':nt('slightright'),'sharp left':nt('sharpleft'),'sharp right':nt('sharpright'),'uturn':nt('uturn')};
@@ -2848,7 +2874,7 @@ function maneuverPresentation(step,approachMeters,followingStep,currentRoadStep)
   const destination=formatDestinations(step?.destinations,destLimit);
   const nextRoad=[clean(followingStep?.ref),clean(followingStep?.name)].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' · ');
   let label=nt('cont'),symbol='↑',detail=roadText||clean(currentRoadStep?.name);
-  if(type==='arrive'){label=nt('arrive');symbol='●';detail=''}
+  if(type==='arrive'){label=nt('arrive');symbol='●';detail='';if(distance!==null&&distance>25)label=mod==='left'?nt('arrL'):mod==='right'?nt('arrR'):nt('cont')}
   else if(type==='roundabout'||type==='rotary'||type==='roundabout turn'){
     const exit=Number(m.exit);
     label=Number.isFinite(exit)&&exit>0?nt('rbExit',{o:ordN(exit)}):nt('rbAny');
@@ -2867,7 +2893,7 @@ function maneuverPresentation(step,approachMeters,followingStep,currentRoadStep)
   }
   const distance=Number.isFinite(approachMeters)?approachMeters:null;
   let distanceLabel=distance===null?nt('followRoute'):distance<1000?nt('inM',{n:Math.max(0,Math.round(distance/10)*10)}):nt('inKm',{n:(distance/1000).toFixed(1)});
-  if(type==='arrive')distanceLabel=nt('atCp');
+  if(type==='arrive')distanceLabel=(distance!==null&&distance>25)?nt('toGo',{n:Math.max(5,Math.round(distance/5)*5)}):nt('atCp');
   return {label,symbol,distanceLabel,detail,icon:{type,mod,exit:m.exit}};
 }
 
@@ -2913,13 +2939,13 @@ function updateNavigation(here,force){
   const coords=`${here.lon},${here.lat};${target.lon},${target.lat}`;
   const snapRadius=Math.round(Math.max(45,Math.min(100,lastGpsAccuracy*2)));
   const movingHeading=(lastGpsSpeed>2.8&&filteredGpsHeading!==null&&Number.isFinite(Number(filteredGpsHeading)))?Math.round(Number(filteredGpsHeading)):null;
-  const snapParams=`overview=full&geometries=geojson&steps=true&radiuses=${snapRadius};`+(movingHeading!==null?`&bearings=${movingHeading},60;`:'');
+  const snapParams=`overview=full&geometries=geojson&steps=true&radiuses=${snapRadius};`+(movingHeading!==null?`&bearings=${movingHeading},60;`:'')+'&alternatives=true';
   fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?${snapParams}`)
     .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
     .then(d=>{
       if(requestId!==navRequestId||!activeRun||activeRun.nextCp!==Number(requestKey.split(':')[0]))return;
       if(d.code!=='Ok'||!d.routes?.[0]){$('navInstruction').textContent=nt('checkRoad');applyNavTextScale();return}
-      const route=d.routes[0],steps=route.legs?.[0]?.steps||[];
+      const route=pickPlannedRoute(d.routes,here),steps=route.legs?.[0]?.steps||[];
       const departIndex=steps.findIndex(x=>x.maneuver?.type==='depart');
       const depart=departIndex>=0?steps[departIndex]:steps[0];
       const nextStepIndex=steps.findIndex((x,i)=>i>(departIndex>=0?departIndex:-1)&&x.maneuver?.type!=='depart');
@@ -3176,7 +3202,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,fsCheck));
 addEventListener('pointerdown',()=>{if(fsWanted()&&!inFs())enterFs()},{capture:true,passive:true});
 setInterval(fsCheck,4000);
-document.querySelector('header')?.insertAdjacentHTML('beforeend','<span id="buildTag">v18 · 22 dec</span>');
+document.querySelector('header')?.insertAdjacentHTML('beforeend','<span id="buildTag">v20 · 30 dec</span>');
+$('buildTag').onclick=async()=>{const t=JSON.stringify(window.__turnDbg||{none:true});try{await navigator.clipboard.writeText(t);alert('Debug info copied ('+t.length+' characters)')}catch{prompt('Copy this:',t.slice(0,3000))}};
 const RESTORED={"en": "Run restored after reload", "nl": "Run hersteld na herladen", "es": "Ruta restaurada tras recargar", "de": "Lauf nach Neuladen wiederhergestellt", "fr": "Parcours restauré après rechargement"};
 // Refresh protection: the running state is saved every 3 s and restored if the page is reloaded or discarded
 function saveActiveRun(){
@@ -3767,6 +3794,7 @@ setupFloatingLandscapePanels();
 function syncFloatingInfoPanels(){
   const copy=(from,to)=>{const a=$(from),b=$(to);if(a&&b)b.textContent=a.textContent||'—'};
   copy('navTitle','navTitleLandscape');
+  {const e=$('navDistance');if(e)e.dataset.len=e.textContent.trim().length>11?'long':''}
   copy('navRemaining','navRemainingStandalone');
   copy('etaNext','etaNextStandalone');
   copy('etaFinish','etaFinishStandalone');
