@@ -930,6 +930,26 @@ body.landscape-running #navTitleLandscape[data-len="long"]{font-size:max(12px,ca
 .panel-custom-tools,.panel-resize-handle{display:none!important}
 body.landscape-running [data-len="long"]:not(#navTitleLandscape){font-size:max(10px,calc(var(--u)*3.1))!important;white-space:normal!important;line-height:1.05!important}
 body.landscape-running #navCard #navDistance[data-len="long"]{font-size:max(15px,calc(var(--u)*5))!important}
+/* end-of-run summary */
+.rs-back{position:fixed;inset:0;z-index:3000;background:rgba(7,12,22,.74);display:flex;align-items:center;justify-content:center;padding:10px}
+.rs-card{width:min(520px,100%);max-height:94dvh;display:flex;flex-direction:column;background:var(--surface);color:var(--text);border:1px solid var(--border-subtle);border-radius:20px;box-shadow:0 20px 60px rgba(0,0,0,.45);padding:14px 18px;overflow:hidden}
+.rs-kicker{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--text-subtle)}
+.rs-route{font-size:15px;font-weight:700}
+.rs-total{font-size:clamp(32px,9dvh,52px);font-weight:900;font-variant-numeric:tabular-nums;line-height:1.05;margin:4px 0 2px}
+.rs-vs{font-size:15px;font-weight:800}.rs-dim{color:var(--text-subtle);font-weight:600}
+.rs-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.rs-chips span{background:var(--surface-muted);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:800}
+.rs-list{overflow:auto;min-height:0;flex:1;border-top:1px solid var(--border-subtle)}
+.rs-row{display:grid;grid-template-columns:1fr auto auto;gap:10px;padding:7px 2px;border-bottom:1px solid var(--border-subtle);font-size:14px;align-items:center}
+.rs-to{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rs-t{font-variant-numeric:tabular-nums;color:var(--text-muted)}
+.rs-d{min-width:58px;text-align:right;font-variant-numeric:tabular-nums}
+.rs-actions{display:flex;gap:8px;margin-top:10px}.rs-actions button{flex:1 1 0;min-height:46px;font-size:15px;font-weight:800}
+.rs-gold{align-self:flex-start;display:inline-block;background:#fff4d1;color:#8a5a00;border:1px solid #f5c542;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:900;margin:4px 0}
+body[data-theme="dark"] .rs-gold{background:#3b2f0b;color:#fcd34d;border-color:#8a6d1a}
+.rs-star{color:#f5b301;margin-left:3px}
+.rs-chips .rs-goldchip{background:#fff4d1;color:#8a5a00}
+body[data-theme="dark"] .rs-chips .rs-goldchip{background:#3b2f0b;color:#fcd34d}
+.rs-actions .rs-save{flex:2 1 0;background:var(--primary-strong);color:#fff;border-color:transparent}
 </style>
 </head>
 <body>
@@ -3202,7 +3222,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,fsCheck));
 addEventListener('pointerdown',()=>{if(fsWanted()&&!inFs())enterFs()},{capture:true,passive:true});
 setInterval(fsCheck,4000);
-document.querySelector('header')?.insertAdjacentHTML('beforeend','<span id="buildTag">v20 · 30 dec</span>');
+document.querySelector('header')?.insertAdjacentHTML('beforeend','<span id="buildTag">v23 · 30 dec</span>');
 $('buildTag').onclick=async()=>{const t=JSON.stringify(window.__turnDbg||{none:true});try{await navigator.clipboard.writeText(t);alert('Debug info copied ('+t.length+' characters)')}catch{prompt('Copy this:',t.slice(0,3000))}};
 const RESTORED={"en": "Run restored after reload", "nl": "Run hersteld na herladen", "es": "Ruta restaurada tras recargar", "de": "Lauf nach Neuladen wiederhergestellt", "fr": "Parcours restauré après rechargement"};
 // Refresh protection: the running state is saved every 3 s and restored if the page is reloaded or discarded
@@ -3218,7 +3238,7 @@ addEventListener('pagehide',saveActiveRun);
 async function restoreActiveRun(){
   let raw=null;try{raw=JSON.parse(localStorage.getItem('rct_active')||'null')}catch{}
   if(!raw||!raw.run||!Array.isArray(raw.run.sequence)||Date.now()-raw.savedAt>12*3600*1000){localStorage.removeItem('rct_active');return}
-  activeRun=raw.run;
+  activeRun=raw.run;activeRun.finishing=false;
   const d=dict(),paused=!!activeRun.pausedAt;
   lockRouteEditor(true);updateLandscapeRunMode();
   $('startRun').disabled=true;$('pauseRun').disabled=false;$('finishRun').disabled=false;
@@ -3281,7 +3301,7 @@ $('startRun').onclick=async()=>{
         const kms=seq.map(x=>(routeCumulativeMeters[endpointIndex(x)]||0)/1000);
         let k=1;while(k<seq.length-1&&kms[k]<=pr.km)k++;
         const at=pr.km-kms[0];
-        if((k>1||at>1)&&confirm((MIDT[currentLanguage()]||MIDT.en).replace('{km}',at.toFixed(1)).replace('{a}',nextLabel(seq[k-1])).replace('{b}',nextLabel(seq[k])))){startK=k;midStart=true;midKm=at}
+        if((k>1||at>1)&&(kms[kms.length-1]-pr.km)>1&&confirm((MIDT[currentLanguage()]||MIDT.en).replace('{km}',at.toFixed(1)).replace('{a}',nextLabel(seq[k-1])).replace('{b}',nextLabel(seq[k])))){startK=k;midStart=true;midKm=at}
       }
     }
   }catch{}
@@ -3373,20 +3393,55 @@ $('checkpoint').onclick=()=>{
   completeNextSection(Date.now(),'manual');
 };
 
-function finishRun(autoCompleted=false){
-  if(!activeRun)return;
+const SUMT={"en": {"done": "Route finished", "part": "Partial route", "vs": "vs previous run", "fast": "faster", "slow": "slower", "km": "driven", "appr": "approach", "save": "Save run", "drop": "Don't save", "back": "Keep driving", "yest": "yesterday", "today": "today", "first": "First saved run of this route"}, "nl": {"done": "Route voltooid", "part": "Gedeeltelijke route", "vs": "t.o.v. vorige run", "fast": "sneller", "slow": "trager", "km": "gereden", "appr": "aanrijden", "save": "Run opslaan", "drop": "Niet opslaan", "back": "Doorrijden", "yest": "gisteren", "today": "vandaag", "first": "Eerste opgeslagen run van deze route"}, "es": {"done": "Ruta terminada", "part": "Ruta parcial", "vs": "frente a la anterior", "fast": "más rápido", "slow": "más lento", "km": "recorridos", "appr": "aproximación", "save": "Guardar", "drop": "No guardar", "back": "Seguir", "yest": "ayer", "today": "hoy", "first": "Primera ruta guardada"}, "de": {"done": "Route beendet", "part": "Teilroute", "vs": "zur letzten Fahrt", "fast": "schneller", "slow": "langsamer", "km": "gefahren", "appr": "Anfahrt", "save": "Speichern", "drop": "Nicht speichern", "back": "Weiterfahren", "yest": "gestern", "today": "heute", "first": "Erste gespeicherte Fahrt"}, "fr": {"done": "Parcours terminé", "part": "Parcours partiel", "vs": "vs précédent", "fast": "plus rapide", "slow": "plus lent", "km": "parcourus", "appr": "approche", "save": "Enregistrer", "drop": "Ne pas enregistrer", "back": "Continuer", "yest": "hier", "today": "aujourd’hui", "first": "Premier parcours enregistré"}};
+Object.assign(SUMT.en,{rec:'New record',gold:'best ever'});Object.assign(SUMT.nl,{rec:'Nieuw record',gold:'record'});
+Object.assign(SUMT.es,{rec:'Nuevo récord',gold:'mejor marca'});Object.assign(SUMT.de,{rec:'Neuer Rekord',gold:'Bestzeit'});Object.assign(SUMT.fr,{rec:'Nouveau record',gold:'record'});
+const mmss=ms=>{const x=Math.round(Math.max(0,Number(ms)||0)/1000);return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')};
+// In-page end-of-run summary (replaces the plain browser confirm box). Resolves 'save' | 'drop' | 'back'.
+function showRunSummary(run,canBack){
+  return new Promise(resolve=>{
+    const T=SUMT[currentLanguage()]||SUMT.en,hist=getRouteHistorySamples(run.routeName),prev=hist[0];
+    let cmp=null,when='';
+    if(prev){
+      if(!run.partial&&!prev.partial)cmp=run.total-prev.total;
+      else{let a=0,b=0,n=0;run.legs.forEach(l=>{const m=(prev.legs||[]).find(x=>x.from===l.from&&x.to===l.to);if(m){a+=Number(l.duration);b+=Number(m.duration);n++}});if(n)cmp=a-b}
+      const sod=t=>{const x=new Date(t);x.setHours(0,0,0,0);return x.getTime()},pt=prev.ended||prev.id,dd=Math.round((sod(Date.now())-sod(pt))/864e5);
+      when=dd<=0?T.today:dd===1?T.yest:new Date(pt).toLocaleDateString(currentLanguage()==='en'?'en-GB':currentLanguage());
+    }
+    const all=runs.filter(r=>r.routeName===run.routeName&&Array.isArray(r.legs));
+    const bestOf=(a,b)=>Math.min(...all.flatMap(r=>r.legs.filter(x=>x.from===a&&x.to===b&&Number(x.duration)>0).map(x=>Number(x.duration))));
+    const fulls=all.filter(r=>!r.partial&&Number(r.total)>0).map(r=>Number(r.total));
+    const record=!run.partial&&fulls.length>0&&run.total<Math.min(...fulls);
+    const empty=!run.legs.length;let nf=0,ns=0,ng=0;
+    const rows=run.legs.map(l=>{const e=averageHistoricalSection(hist,l.from,l.to),df=e!=null?Number(l.duration)-e:null;
+      const cls=df===null?'':df<-5000?'faster':df>5000?'slower':'same';if(cls==='faster')nf++;if(cls==='slower')ns++;
+      const gold=Number(l.duration)<bestOf(l.from,l.to);if(gold)ng++;
+      return `<div class="rs-row"><span class="rs-to">${safe(l.to)}</span><span class="rs-t">${mmss(l.duration)}${gold?' <b class="rs-star">★</b>':''}</span><span class="rs-d ${cls}">${df===null?'':sgnT(df)}</span></div>`}).join('');
+    const o=document.createElement('div');o.className='rs-back';
+    o.innerHTML=`<div class="rs-card" role="dialog" aria-modal="true">
+      <div class="rs-kicker">${run.partial?T.part+' · '+run.completedSections+'/'+run.totalSections:T.done}</div><div class="rs-route">${safe(run.routeName||'')}</div>
+      <div class="rs-total">${fmt(run.total)}</div>${record?`<div class="rs-gold">🏆 ${T.rec}</div>`:''}
+      ${cmp!==null?`<div class="rs-vs ${Math.abs(cmp)<1000?'same':cmp<0?'faster':'slower'}">${sgnT(cmp)} ${T.vs} (${safe(when)})</div>`:`<div class="rs-vs rs-dim">${T.first}</div>`}
+      ${empty?'':`<div class="rs-chips"><span class="faster">▲ ${nf} ${T.fast}</span><span class="slower">▼ ${ns} ${T.slow}</span>${ng?`<span class="rs-goldchip">★ ${ng} ${T.gold}</span>`:''}${run.drivenKm>0?`<span>${run.drivenKm.toFixed(1)} km ${T.km}</span>`:''}${run.approachMs>0?`<span>${T.appr} ${run.approachKm.toFixed(1)} km · ${mmss(run.approachMs)}</span>`:''}</div>
+      <div class="rs-list">${rows}</div>`}
+      <div class="rs-actions">${canBack?`<button type="button" data-a="back">${T.back}</button>`:''}<button type="button" ${empty?'class="rs-save" ':''}data-a="drop">${T.drop}</button><button type="button" ${empty?'':'class="rs-save" '}data-a="save">${T.save}</button></div></div>`;
+    o.addEventListener('click',e=>{const a=e.target.closest('button')?.dataset.a;if(a){o.remove();resolve(a)}});
+    document.body.appendChild(o);
+  });
+}
+async function finishRun(autoCompleted=false){
+  if(!activeRun||activeRun.finishing)return;
+  activeRun.finishing=true;
   const now=Date.now(),d=dict();
   const cp=activeRun.sequence||checkpoints();
   const completedCount=activeRun.legs.length,partial=!autoCompleted&&activeRun.nextCp<cp.length;
-  if(partial&&!confirm(`Finish this partial route?\n\nCompleted sections: ${completedCount} of ${cp.length-1}\nLast completed checkpoint: ${nextLabel(cp[activeRun.nextCp-1]||cp[0])}\n\nUncompleted checkpoints will be skipped. Completed section times will still count toward their averages.`))return;
-  const saveThisRun=confirm('Save this route to history?\n\nOK = Save\nCancel = Finish without saving');
   const run={
     id:Date.now(),
     routeName:activeRun.routeName,
     started:activeRun.started,
     ended:now,
     total:elapsedRun(now),
-    legs:activeRun.legs,
+    legs:[...activeRun.legs],
     areaTimes:activeRun.areaTimes||[],
     partial,
     completedSections:completedCount,
@@ -3398,6 +3453,9 @@ function finishRun(autoCompleted=false){
     drivenKm:+((activeRun.drivenM||0)/1000).toFixed(2)
   };
   const prevRun=runs.find(r=>r.routeName===run.routeName&&r.drivenKm>0);
+  const choice=await showRunSummary(run,!autoCompleted);
+  if(choice==='back'){if(activeRun)activeRun.finishing=false;return}
+  const saveThisRun=choice==='save';
   if(saveThisRun){runs.unshift(run);runs.slice(8).forEach(r=>{delete r.track})}
   activeRun=null;
   localStorage.removeItem('rct_active');
