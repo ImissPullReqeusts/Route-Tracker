@@ -950,6 +950,35 @@ body[data-theme="dark"] .rs-gold{background:#3b2f0b;color:#fcd34d;border-color:#
 .rs-chips .rs-goldchip{background:#fff4d1;color:#8a5a00}
 body[data-theme="dark"] .rs-chips .rs-goldchip{background:#3b2f0b;color:#fcd34d}
 .rs-actions .rs-save{flex:2 1 0;background:var(--primary-strong);color:#fff;border-color:transparent}
+/* v24: route editor */
+.editor-grid{display:grid;grid-template-columns:1fr;gap:6px}
+.editor-col .row{margin-top:8px}.editor-col .row:first-child{margin-top:0}
+.addr-wrap{position:relative}.addr-wrap #address{width:100%}
+.addr-suggest{position:absolute;left:0;right:0;top:100%;z-index:60;margin-top:4px;background:var(--surface);border:1px solid var(--border-subtle);border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.35);max-height:280px;overflow:auto}
+.addr-suggest[hidden]{display:none}
+.addr-suggest button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--border-subtle);border-radius:0;background:transparent;min-height:46px;padding:8px 12px;font-weight:700;font-size:14px;color:var(--text)}
+.addr-suggest button small{display:block;color:var(--text-subtle);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+@media(min-width:700px){main>.editor-panel{grid-column:1/-1}.editor-grid{grid-template-columns:1fr 1fr;gap:22px}.editor-panel .row>input{min-width:0}}
+#insertAfter{max-width:190px}
+.pick-list{margin:8px 0;max-height:40dvh}
+.pick-row{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--border-subtle);font-size:14px}
+.pick-row input{width:20px;height:20px;flex:none}
+.pick-name{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick-meta{color:var(--text-subtle);font-size:12px;white-space:nowrap}.pick-warn{color:#d97706;font-weight:800}
+.peek-btn{display:none;min-height:0;width:30px;height:30px;padding:0;border-radius:9px;font-size:15px;line-height:1;margin-left:6px}
+body.run-active .peek-btn{display:inline-flex;align-items:center;justify-content:center}
+#peekPill{position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));z-index:2500;min-height:48px;padding:0 22px;border-radius:999px;background:var(--primary-strong);color:#fff;border:0;font-size:16px;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#peekPill[hidden]{display:none!important}
+/* v25: editing state + save summary */
+.edit-status{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-2px 0 10px;font-size:14px;font-weight:700}
+.edit-status .chip{padding:4px 11px;border-radius:999px;background:var(--surface-muted)}
+.edit-status .dirty{background:#fff4d1;color:#8a5a00}.edit-status .clean{background:#dcfce7;color:#166534}
+body[data-theme="dark"] .edit-status .dirty{background:#3b2f0b;color:#fcd34d}body[data-theme="dark"] .edit-status .clean{background:#12361f;color:#86efac}
+.edit-status[hidden]{display:none}
+.diff-list{margin:8px 0;max-height:46dvh}
+.diff-row{display:flex;gap:12px;align-items:baseline;padding:8px 2px;border-bottom:1px solid var(--border-subtle);font-size:14px;font-weight:600}
+.diff-ic{width:20px;text-align:center;font-weight:900;flex:none}
+.diff-add .diff-ic{color:#16a34a}.diff-rem .diff-ic{color:#dc2626}.diff-chg .diff-ic{color:#d97706}
 </style>
 </head>
 <body>
@@ -968,26 +997,42 @@ body[data-theme="dark"] .rs-chips .rs-goldchip{background:#3b2f0b;color:#fcd34d}
 </header>
 
 <main>
-  <section class="panel">
+  <section class="panel editor-panel">
     <h2 data-i18n="create">Create / edit route</h2>
-    <div class="row">
-      <input id="routeName" placeholder="Route name (e.g. Monday Route)" aria-label="Route name">
-      <button id="saveRoute" class="primary" type="button">Save route</button>
+    <div id="editStatus" class="edit-status" hidden></div>
+    <div class="editor-grid">
+      <div class="editor-col">
+        <div class="row">
+          <input id="routeName" placeholder="Route name (e.g. Monday Route)" aria-label="Route name">
+          <button id="saveRoute" class="primary" type="button">Save route</button>
+        </div>
+        <div class="row">
+          <select id="savedRoutes" aria-label="Saved routes"><option value="">Load saved route…</option></select>
+          <button id="loadRoute" type="button">Load</button>
+          <button id="deleteRoute" class="warn" type="button">Delete</button>
+        </div>
+        <div class="row">
+          <button id="exportRoutes" type="button">Export…</button>
+          <button id="importRoutes" type="button">Import…</button>
+          <input id="importRoutesFile" type="file" accept=".json,application/json" hidden>
+        </div>
+      </div>
+      <div class="editor-col">
+        <div class="addr-wrap">
+          <input id="address" placeholder="Enter an address or place" aria-label="Address or place" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <div id="addrSuggest" class="addr-suggest" hidden></div>
+        </div>
+        <div class="row">
+          <select id="pointType" aria-label="Point type">
+            <option value="checkpoint">Major checkpoint (timed)</option>
+            <option value="small">Minor checkpoint</option>
+          </select>
+          <select id="insertAfter" aria-label="Insert position"><option value="end">At the end</option></select>
+          <button id="addPoint" class="primary" type="button">Add</button>
+        </div>
+        <p class="note" id="editLockNote">Add addresses in route order. Public geocoding/routing services have usage limits; please avoid bulk searches.</p>
+      </div>
     </div>
-    <div class="row" style="margin-top:8px">
-      <select id="savedRoutes" aria-label="Saved routes"><option value="">Load saved route…</option></select>
-      <button id="loadRoute" type="button">Load</button>
-      <button id="deleteRoute" class="warn" type="button">Delete</button>
-    </div>
-    <div class="row" style="margin-top:8px">
-      <input id="address" placeholder="Enter an address or place" aria-label="Address or place">
-      <select id="pointType" aria-label="Point type">
-        <option value="checkpoint">Major checkpoint (timed)</option>
-        <option value="small">Minor checkpoint</option>
-      </select>
-      <button id="addPoint" class="primary" type="button">Add</button>
-    </div>
-    <p class="note" id="editLockNote">Add addresses in route order. Public geocoding/routing services have usage limits; please avoid bulk searches.</p>
   </section>
 
   <section class="panel map-panel">
@@ -1025,6 +1070,7 @@ body[data-theme="dark"] .rs-chips .rs-goldchip{background:#3b2f0b;color:#fcd34d}
           <div class="timer-heading-row">
             <h2 data-i18n="timing">Route timer</h2>
             <span id="gpsStatus" class="gps-error" role="status" aria-label="GPS inactive">GPS ✕</span>
+            <button id="peekBtn" class="peek-btn" type="button" aria-label="Menu" title="Menu">☰</button>
             <button id="landscapeThemeToggle" class="landscape-theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">🌙</button>
           </div>
           <div id="timer">00:00:00</div>
@@ -1155,7 +1201,7 @@ const translations={
     areaExit:'Einde van gebied',grouped:'Klein checkpoint in gebied',noStops:'Nog geen stops toegevoegd.',
     viewRun:'Individuele run bekijken',hideRun:'Details verbergen',runDetails:'Details van deze run',
     section:'Sectie',duration:'Duur',areaDetails:'Gebiedstijden',smallPlural:'kleine checkpoints',
-    remaining:'Resterend',etaNext:'Volgend adres',etaFinish:'Aankomst route',etaPace:'Tempo t.o.v. gemiddelde',
+    remaining:'Resterend',etaNext:'Volgend adres',etaFinish:'Route Klaar',etaPace:'Tempo t.o.v. gemiddelde',
     etaWaiting:'Wacht op eerste checkpoint',etaOnAverage:'Gemiddeld',etaFaster:'sneller',etaSlower:'langzamer',
     etaCompareTitle:'Vergeleken over {count} voltooide sectie(s)',
     etaFirstCheckpointTitle:'Voltooi een checkpoint om je tempo met eerdere routes te vergelijken',
@@ -1329,7 +1375,8 @@ function applyNavTextScale(){
   // CSS handles wrapping; avoid repeated font-fitting during live instruction updates.
 }
 
-function applyLanguage(){
+function applyLanguage(){applyLanguageBase();if(typeof refreshEditorTexts==='function')refreshEditorTexts()}
+function applyLanguageBase(){
   const lang=currentLanguage(),d=dict();
   localStorage.setItem('rct_language',lang);
   $('languageSelect').value=lang;
@@ -1421,8 +1468,9 @@ function isLandscapeRunningViewport(){
 }
 
 function updateLandscapeRunMode(){
-  document.body.classList.toggle('run-active',!!activeRun);
-  const landscape=isLandscapeRunningViewport();
+  if(!activeRun&&runPeek){runPeek=false;const pp=document.getElementById('peekPill');if(pp)pp.hidden=true}
+  document.body.classList.toggle('run-active',!!activeRun&&!runPeek);
+  const landscape=isLandscapeRunningViewport()&&!runPeek;
   document.body.classList.toggle('landscape-running',landscape);
   window.dispatchEvent(new Event('rct-layout-mode-change'));
   requestAnimationFrame(()=>{
@@ -1474,7 +1522,7 @@ $('languageSelect').addEventListener('change',e=>{
 });
 
 let points=[],runs=[],routes={},activeRun=null,clockInterval=null,routeLine=null,markers=[],gpsWatch=null;
-let selectedPoints=new Set(),userMarker=null,navRouteLine=null,lastNavFetch=0,lastGpsPosition=null;
+let runPeek=false,selectedPoints=new Set(),userMarker=null,navRouteLine=null,lastNavFetch=0,lastGpsPosition=null;
 let navRequestKey=null,navLastOrigin=null,navTargetKey=null,navRequestId=0;
 let routeCumulativeSeconds=[],routeCumulativeMeters=[],routeDistanceReady=false,routeGeometry=null,routeGeometryCum=[],lastGpsHeading=0;
 let wakeLock=null,selectedCompareRoute=localStorage.getItem('rct_compare_route')||null;
@@ -1851,7 +1899,8 @@ document.addEventListener('click',e=>{
   }
 });
 
-function refreshPoints(){
+function refreshPoints(){const r=refreshPointsBase();if(typeof refreshInsertSelect==='function')refreshInsertSelect();if(typeof refreshEditState==='function')refreshEditState();return r}
+function refreshPointsBase(){
   const d=dict();
   selectedPoints.clear();
   let html='',seen=new Set();
@@ -2105,9 +2154,11 @@ $('addPoint').onclick=async()=>{
   if(!q)return alert('Enter an address first.');
   $('addPoint').disabled=true;
   try{
-    const result=await geocode(q),a=result.address||{};
+    const result=pickedFor(q)||await geocode(q),a=result.address||{};
     const locality=a.village||a.hamlet||a.town||a.suburb||a.city_district||a.city||a.municipality||'';
-    points.push({name:result.display_name,locality,lat:+result.lat,lon:+result.lon,type:$('pointType').value,radiusMeters:25,radiusCustomized:false});
+    const np={name:result.display_name,locality,lat:+result.lat,lon:+result.lon,type:$('pointType').value,radiusMeters:25,radiusCustomized:false};
+    const at=$('insertAfter').value;if(at==='end'||!(+at>=0))points.push(np);else points.splice(+at+1,0,np);
+    pickedPlace=null;
     $('address').value='';
     refreshPoints();
     map.easeTo({center:[+result.lon,+result.lat],zoom:13,duration:450});
@@ -2661,12 +2712,21 @@ function updateRunEta(){
   let aSum=0,eSum=0,nL=0;
   activeRun.legs.forEach(l=>{const a=averageHistoricalSection(history,l.from,l.to);if(a!==null&&Number(l.duration)>0){aSum+=Number(l.duration);eSum+=a;nL++}});
   const todayFactor=nL&&eSum>0?Math.max(.75,Math.min(1.25,1+(aSum/eSum-1)*Math.min(1,nL/3))):1;
+  const seqE=activeRun.sequence;let hSum=0,oSum=0;
+  for(let i=1;i<seqE.length;i++){const a=averageHistoricalSection(history,nextLabel(seqE[i-1]),nextLabel(seqE[i]));const os=(routeCumulativeSeconds[endpointIndex(seqE[i])]||0)-(routeCumulativeSeconds[endpointIndex(seqE[i-1])]||0);if(a!==null&&os>60){hSum+=a;oSum+=os*1000}}
+  const osrmRatio=oSum>0?Math.max(.7,Math.min(2,hSum/oSum)):1.15;
+  const sectionAvg=(from,to,i)=>{
+    const a=averageHistoricalSection(history,from,to);if(a!==null)return a;
+    if(!routeDistanceReady||i<1)return null;
+    const os=(routeCumulativeSeconds[endpointIndex(seqE[i])]||0)-(routeCumulativeSeconds[endpointIndex(seqE[i-1])]||0);
+    return os>30?os*1000*osrmRatio:null;
+  };
   const estimateUntil=targetIndex=>{
     let total=0;
     for(let i=activeRun.nextCp;i<=targetIndex;i++){
       const from=i>0?nextLabel(activeRun.sequence[i-1]):activeRun.startLabel;
       const to=nextLabel(activeRun.sequence[i]);
-      const avg=averageHistoricalSection(history,from,to);
+      const avg=sectionAvg(from,to,i);
       if(avg===null)return null;
       total+=avg*todayFactor;
     }
@@ -2687,7 +2747,7 @@ function updateRunEta(){
   if(activeRun.nextCp>0&&activeRun.nextCp<seq.length){
     const currentItem=seq[activeRun.nextCp];
     const previousItem=seq[activeRun.nextCp-1];
-    const currentAverage=averageHistoricalSection(history,nextLabel(previousItem),nextLabel(currentItem));
+    const currentAverage=sectionAvg(nextLabel(previousItem),nextLabel(currentItem),activeRun.nextCp);
     if(currentAverage!==null){
       currentSectionRemaining=Math.max(0,currentAverage*todayFactor-elapsedCurrentSection);
       const fromIndex=endpointIndex(previousItem);
@@ -3008,7 +3068,7 @@ function updateNavigation(here,force){
 }
 
 function lockRouteEditor(locked){
-  ['routeName','saveRoute','savedRoutes','loadRoute','deleteRoute','address','pointType','addPoint','routeMap','clearPoints','groupSelected','ungroupSelected'].forEach(id=>$(id).disabled=locked);
+  ['routeName','saveRoute','savedRoutes','loadRoute','deleteRoute','address','pointType','insertAfter','importRoutes','addPoint','routeMap','clearPoints','groupSelected','ungroupSelected'].forEach(id=>$(id).disabled=locked);
   document.querySelectorAll('#stops button').forEach(b=>b.disabled=locked);
   $('editLockNote').textContent=locked?'Route editing is locked until you finish this run.':dict().editNote;
 }
@@ -3222,7 +3282,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,fsCheck));
 addEventListener('pointerdown',()=>{if(fsWanted()&&!inFs())enterFs()},{capture:true,passive:true});
 setInterval(fsCheck,4000);
-document.querySelector('header')?.insertAdjacentHTML('beforeend','<span id="buildTag">v23 · 30 dec</span>');
+document.querySelector('header')?.insertAdjacentHTML('beforeend','<span id="buildTag">v25 · 31 dec</span>');
 $('buildTag').onclick=async()=>{const t=JSON.stringify(window.__turnDbg||{none:true});try{await navigator.clipboard.writeText(t);alert('Debug info copied ('+t.length+' characters)')}catch{prompt('Copy this:',t.slice(0,3000))}};
 const RESTORED={"en": "Run restored after reload", "nl": "Run hersteld na herladen", "es": "Ruta restaurada tras recargar", "de": "Lauf nach Neuladen wiederhergestellt", "fr": "Parcours restauré après rechargement"};
 // Refresh protection: the running state is saved every 3 s and restored if the page is reloaded or discarded
@@ -3266,6 +3326,147 @@ $('timer').onclick=()=>{
   if(activeRun.areaStartedAt)activeRun.areaStartedAt=Math.min(now,activeRun.areaStartedAt-ms);
   $('timer').textContent=fmt(elapsedRun());updateProgress();renderComparison();updateRunEta();saveActiveRun();
 };
+const EDT={"en": {"exp": "Export…", "imp": "Import…", "atEnd": "At the end", "after": "After", "exportT": "Export routes", "importT": "Import routes", "incl": "Include run history", "cancel": "Cancel", "doExport": "Export", "doImport": "Import", "over": "replaces existing", "stops": "stops", "runs": "runs", "none": "No saved routes yet.", "bad": "This file has no routes.", "back": "Back to run", "menu": "Menu"}, "nl": {"exp": "Exporteren…", "imp": "Importeren…", "atEnd": "Aan het einde", "after": "Na", "exportT": "Routes exporteren", "importT": "Routes importeren", "incl": "Ook ritgeschiedenis", "cancel": "Annuleren", "doExport": "Exporteren", "doImport": "Importeren", "over": "vervangt bestaande", "stops": "stops", "runs": "ritten", "none": "Nog geen opgeslagen routes.", "bad": "Dit bestand bevat geen routes.", "back": "Terug naar rit", "menu": "Menu"}, "es": {"exp": "Exportar…", "imp": "Importar…", "atEnd": "Al final", "after": "Después de", "exportT": "Exportar rutas", "importT": "Importar rutas", "incl": "Incluir historial", "cancel": "Cancelar", "doExport": "Exportar", "doImport": "Importar", "over": "reemplaza la existente", "stops": "paradas", "runs": "recorridos", "none": "Aún no hay rutas guardadas.", "bad": "Este archivo no contiene rutas.", "back": "Volver a la ruta", "menu": "Menú"}, "de": {"exp": "Exportieren…", "imp": "Importieren…", "atEnd": "Am Ende", "after": "Nach", "exportT": "Routen exportieren", "importT": "Routen importieren", "incl": "Verlauf einbeziehen", "cancel": "Abbrechen", "doExport": "Exportieren", "doImport": "Importieren", "over": "ersetzt vorhandene", "stops": "Stopps", "runs": "Fahrten", "none": "Noch keine gespeicherten Routen.", "bad": "Diese Datei enthält keine Routen.", "back": "Zurück zur Fahrt", "menu": "Menü"}, "fr": {"exp": "Exporter…", "imp": "Importer…", "atEnd": "À la fin", "after": "Après", "exportT": "Exporter des itinéraires", "importT": "Importer des itinéraires", "incl": "Inclure l’historique", "cancel": "Annuler", "doExport": "Exporter", "doImport": "Importer", "over": "remplace l’existant", "stops": "arrêts", "runs": "trajets", "none": "Aucun itinéraire enregistré.", "bad": "Ce fichier ne contient aucun itinéraire.", "back": "Retour au parcours", "menu": "Menu"}};
+const ET=()=>EDT[currentLanguage()]||EDT.en;
+function refreshInsertSelect(){
+  const sel=$('insertAfter');if(!sel)return;const keep=sel.value,T=ET();
+  sel.innerHTML=`<option value="end">${T.atEnd}</option>`+points.map((p,i)=>`<option value="${i}">${T.after} ${i+1} · ${safe(String(p.name||'').split(',')[0].slice(0,26))}</option>`).join('');
+  sel.value=[...sel.options].some(o=>o.value===keep)?keep:'end';
+}
+function refreshEditorTexts(){
+  const T=ET();$('exportRoutes').textContent=T.exp;$('importRoutes').textContent=T.imp;$('peekBtn').title=T.menu;
+  refreshInsertSelect();refreshEditState();if(typeof peekPill!=='undefined'&&peekPill)peekPill.textContent='▶ '+T.back;
+}
+// --- address autocomplete (PDOK Locatieserver: free Dutch government geocoder, biased to the map centre)
+const PDOK='https://api.pdok.nl/bzk/locatieserver/search/v3_1';
+let pickedPlace=null,sugTimer=0,sugSeq=0;
+const pickedFor=q=>pickedPlace&&pickedPlace.label===q?{display_name:pickedPlace.label,lat:pickedPlace.lat,lon:pickedPlace.lon,address:{municipality:pickedPlace.locality}}:null;
+function hideSug(){const b=$('addrSuggest');b.hidden=true;b.innerHTML=''}
+async function runSuggest(q){
+  const my=++sugSeq;
+  try{
+    const c=map.getCenter();
+    const u=`${PDOK}/suggest?q=${encodeURIComponent(q)}&rows=7&fq=${encodeURIComponent('type:(adres OR weg OR woonplaats)')}&lat=${Number(c.lat).toFixed(4)}&lon=${Number(c.lng).toFixed(4)}`;
+    const r=await fetch(u);if(!r.ok)throw new Error('suggest');
+    const docs=(await r.json()).response?.docs||[];
+    if(my!==sugSeq)return;
+    const b=$('addrSuggest');if(!docs.length){hideSug();return}
+    b.innerHTML=docs.map((x,i)=>`<button type="button" data-i="${i}">${safe(x.weergavenaam||'')}<small>${safe(x.type||'')}</small></button>`).join('');
+    b._docs=docs;b.hidden=false;
+  }catch{if(my===sugSeq)hideSug()}
+}
+async function pickDoc(doc){
+  try{
+    const r=await fetch(`${PDOK}/lookup?id=${encodeURIComponent(doc.id)}&fl=${encodeURIComponent('id,weergavenaam,centroide_ll,woonplaatsnaam')}`);
+    const x=(await r.json()).response.docs[0],m=/POINT\(([-\d.]+)\s+([-\d.]+)\)/.exec(x.centroide_ll);
+    pickedPlace={label:x.weergavenaam,lat:+m[2],lon:+m[1],locality:x.woonplaatsnaam||''};$('address').value=x.weergavenaam;
+  }catch{$('address').value=doc.weergavenaam||'';pickedPlace=null}
+}
+$('address').addEventListener('input',()=>{pickedPlace=null;clearTimeout(sugTimer);const q=$('address').value.trim();if(q.length<3){hideSug();return}sugTimer=setTimeout(()=>runSuggest(q),250)});
+$('address').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const b=$('addrSuggest');e.preventDefault();
+  if(!b.hidden&&b._docs?.length&&!pickedPlace){const d0=b._docs[0];hideSug();pickDoc(d0)}else{hideSug();$('addPoint').click()}});
+$('addrSuggest').addEventListener('click',e=>{const btn=e.target.closest('button');if(!btn)return;const doc=$('addrSuggest')._docs[+btn.dataset.i];hideSug();pickDoc(doc)});
+document.addEventListener('click',e=>{if(!e.target.closest('.addr-wrap'))hideSug()});
+// --- export / import of specific routes
+function rctModal(html){const o=document.createElement('div');o.className='rs-back';o.innerHTML=`<div class="rs-card" role="dialog" aria-modal="true">${html}</div>`;document.body.appendChild(o);return o}
+$('exportRoutes').onclick=()=>{
+  const T=ET(),names=Object.keys(routes);if(!names.length)return alert(T.none);
+  const o=rctModal(`<div class="rs-kicker">${T.exportT}</div><div class="rs-list pick-list">${names.map((n,i)=>`<label class="pick-row"><input type="checkbox" value="${i}" checked><span class="pick-name">${safe(n)}</span><span class="pick-meta">${normalizeRoute(routes[n]).length} ${T.stops} · ${runs.filter(r=>r.routeName===n).length} ${T.runs}</span></label>`).join('')}</div>
+    <label class="pick-row"><input type="checkbox" id="expHist" checked><span class="pick-name">${T.incl}</span></label>
+    <div class="rs-actions"><button type="button" data-a="x">${T.cancel}</button><button type="button" class="rs-save" data-a="go">${T.doExport}</button></div>`);
+  o.addEventListener('click',e=>{const a=e.target.closest('button')?.dataset.a;if(!a)return;
+    if(a==='go'){
+      const sel=[...o.querySelectorAll('.pick-list input:checked')].map(x=>names[+x.value]);if(!sel.length)return;
+      const out={app:'route-tracker',type:'routes',version:1,routes:Object.fromEntries(sel.map(n=>[n,routes[n]])),runs:o.querySelector('#expHist').checked?runs.filter(r=>sel.includes(r.routeName)):[]};
+      download(sel.length===1?`route-${sel[0].replace(/[^\w-]+/g,'_')}.json`:'routes-export.json',JSON.stringify(out,null,2),'application/json');
+    }
+    o.remove()});
+};
+$('importRoutes').onclick=()=>{if(activeRun)return alert('Import is locked during an active run.');$('importRoutesFile').click()};
+$('importRoutesFile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;const T=ET();
+  let d=null;try{d=JSON.parse(await f.text())}catch{}
+  const inc=d&&d.routes&&typeof d.routes==='object'?Object.entries(d.routes).map(([n,v])=>[n,normalizeRoute(v)]).filter(([,v])=>v.length):[];
+  if(!inc.length)return alert(T.bad);
+  const o=rctModal(`<div class="rs-kicker">${T.importT}</div><div class="rs-list pick-list">${inc.map(([n,v],i)=>`<label class="pick-row"><input type="checkbox" value="${i}" checked><span class="pick-name">${safe(n)}</span><span class="pick-meta">${v.length} ${T.stops}${Object.prototype.hasOwnProperty.call(routes,n)?` · <span class="pick-warn">${T.over}</span>`:''}</span></label>`).join('')}</div>
+    ${Array.isArray(d.runs)&&d.runs.length?`<label class="pick-row"><input type="checkbox" id="impHist" checked><span class="pick-name">${T.incl}</span></label>`:''}
+    <div class="rs-actions"><button type="button" data-a="x">${T.cancel}</button><button type="button" class="rs-save" data-a="go">${T.doImport}</button></div>`);
+  o.addEventListener('click',ev=>{const a=ev.target.closest('button')?.dataset.a;if(!a)return;
+    if(a==='go'){
+      const pick=[...o.querySelectorAll('.pick-list input:checked')].map(x=>inc[+x.value]);if(!pick.length)return;
+      pick.forEach(([n,v])=>{routes[n]=v});
+      if(o.querySelector('#impHist')?.checked){const names=pick.map(p=>p[0]);d.runs.map(normalizeRun).filter(r=>r&&names.includes(r.routeName)&&!runs.some(x=>x.id===r.id)).forEach(r=>runs.push(r))}
+      saveData();refreshRouteSelect();renderStats();renderHistory();renderComparison();
+    }
+    o.remove()});
+};
+// --- look at the editor during a run, then come back
+let peekPill=null;
+function setPeek(v){
+  runPeek=v;updateLandscapeRunMode();
+  if(!peekPill){peekPill=document.createElement('button');peekPill.id='peekPill';peekPill.type='button';peekPill.onclick=()=>setPeek(false);document.body.appendChild(peekPill)}
+  peekPill.textContent='▶ '+ET().back;peekPill.hidden=!v;if(v)window.scrollTo(0,0);
+}
+$('peekBtn').onclick=()=>setPeek(true);
+const EDT2={"en": {"updated": "Route updated", "saved": "Route saved", "nochange": "No changes", "stopsN": "{n} stops", "undo": "Undo", "ok": "OK", "editing": "Editing", "unsaved": "unsaved changes", "uptodate": "saved", "newRoute": "New route · not saved yet", "update": "Update route", "saveNew": "Save as new route", "saveR": "Save route", "replaceQ": "A route named “{n}” already exists. Replace it?", "replace": "Replace", "major": "Major", "minor": "Minor"}, "nl": {"updated": "Route bijgewerkt", "saved": "Route opgeslagen", "nochange": "Geen wijzigingen", "stopsN": "{n} stops", "undo": "Ongedaan maken", "ok": "OK", "editing": "Bewerken", "unsaved": "niet-opgeslagen wijzigingen", "uptodate": "opgeslagen", "newRoute": "Nieuwe route · nog niet opgeslagen", "update": "Route bijwerken", "saveNew": "Opslaan als nieuwe route", "saveR": "Route opslaan", "replaceQ": "Er bestaat al een route “{n}”. Vervangen?", "replace": "Vervangen", "major": "Hoofd", "minor": "Neven"}, "es": {"updated": "Ruta actualizada", "saved": "Ruta guardada", "nochange": "Sin cambios", "stopsN": "{n} paradas", "undo": "Deshacer", "ok": "OK", "editing": "Editando", "unsaved": "cambios sin guardar", "uptodate": "guardada", "newRoute": "Ruta nueva · sin guardar", "update": "Actualizar ruta", "saveNew": "Guardar como nueva", "saveR": "Guardar ruta", "replaceQ": "Ya existe una ruta “{n}”. ¿Reemplazarla?", "replace": "Reemplazar", "major": "Principal", "minor": "Menor"}, "de": {"updated": "Route aktualisiert", "saved": "Route gespeichert", "nochange": "Keine Änderungen", "stopsN": "{n} Stopps", "undo": "Rückgängig", "ok": "OK", "editing": "Bearbeiten", "unsaved": "ungespeicherte Änderungen", "uptodate": "gespeichert", "newRoute": "Neue Route · noch nicht gespeichert", "update": "Route aktualisieren", "saveNew": "Als neue Route speichern", "saveR": "Route speichern", "replaceQ": "Es gibt schon eine Route „{n}“. Ersetzen?", "replace": "Ersetzen", "major": "Haupt", "minor": "Neben"}, "fr": {"updated": "Itinéraire mis à jour", "saved": "Itinéraire enregistré", "nochange": "Aucun changement", "stopsN": "{n} arrêts", "undo": "Annuler", "ok": "OK", "editing": "Modification", "unsaved": "modifications non enregistrées", "uptodate": "enregistré", "newRoute": "Nouvel itinéraire · non enregistré", "update": "Mettre à jour", "saveNew": "Enregistrer comme nouveau", "saveR": "Enregistrer", "replaceQ": "Un itinéraire « {n} » existe déjà. Le remplacer ?", "replace": "Remplacer", "major": "Principal", "minor": "Mineur"}};
+Object.keys(EDT2).forEach(l=>Object.assign(EDT[l],EDT2[l]));
+let editingRoute=null;
+const ptSig=a=>JSON.stringify((a||[]).map(p=>[p.name,+(+p.lat).toFixed(5),+(+p.lon).toFixed(5),p.type||'checkpoint',p.group||'']));
+function refreshEditState(){
+  const T=ET(),box=$('editStatus'),btn=$('saveRoute'),name=$('routeName').value.trim();
+  if(editingRoute&&!Object.prototype.hasOwnProperty.call(routes,editingRoute))editingRoute=null;
+  const exists=!!name&&Object.prototype.hasOwnProperty.call(routes,name);
+  btn.textContent=exists?T.update:(editingRoute&&name&&name!==editingRoute?T.saveNew:T.saveR);
+  if(editingRoute){
+    const dirty=ptSig(points)!==ptSig(normalizeRoute(routes[editingRoute]));
+    box.innerHTML=`<span class="chip">✏️ ${T.editing}: <b>${safe(editingRoute)}</b></span><span class="chip ${dirty?'dirty':'clean'}">${dirty?'● '+T.unsaved:'✓ '+T.uptodate}</span>`;box.hidden=false;
+  }else if(points.length){box.innerHTML=`<span class="chip">🆕 ${T.newRoute}</span>`;box.hidden=false}
+  else box.hidden=true;
+}
+function askModal(text,okLabel){
+  return new Promise(res=>{const T=ET();
+    const o=rctModal(`<div class="rs-route">${safe(text)}</div><div class="rs-actions"><button type="button" data-a="x">${T.cancel}</button><button type="button" class="rs-save" data-a="go">${safe(okLabel)}</button></div>`);
+    o.addEventListener('click',e=>{const a=e.target.closest('button')?.dataset.a;if(a){o.remove();res(a==='go')}});
+  });
+}
+function diffRoute(a,b,T){
+  const k=p=>(p.name||'')+'|'+(+p.lat).toFixed(4)+','+(+p.lon).toFixed(4),lab=p=>String(p.name||'?').split(',')[0].slice(0,34),tn=t=>t==='small'?T.minor:T.major;
+  const ka=a.map(k),kb=b.map(k),sa=new Set(ka),sb=new Set(kb),out=[];
+  const removed=[],added=[];a.forEach((p,i)=>{if(!sb.has(ka[i]))removed.push(i)});b.forEach((p,j)=>{if(!sa.has(kb[j]))added.push(j)});
+  const usedR=new Set(),usedA=new Set();
+  added.forEach(j=>{if(removed.includes(j)&&!usedR.has(j)){usedR.add(j);usedA.add(j);out.push(['✎','chg',`${lab(a[j])} → ${lab(b[j])}`])}});
+  removed.filter(i=>!usedR.has(i)).forEach(i=>out.push(['−','rem',lab(a[i])]));
+  added.filter(j=>!usedA.has(j)).forEach(j=>out.push(['+','add',`${lab(b[j])} · #${j+1}`]));
+  const ca=ka.filter(x=>sb.has(x)),cb=kb.filter(x=>sa.has(x)),n=ca.length,m=cb.length,L=Array.from({length:n+1},()=>Array(m+1).fill(0));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=ca[i]===cb[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  const keep=new Set();let i=0,j=0;while(i<n&&j<m){if(ca[i]===cb[j]){keep.add(ca[i]);i++;j++}else if(L[i+1][j]>=L[i][j+1])i++;else j++}
+  cb.forEach(x=>{if(!keep.has(x)){const ia=ka.indexOf(x),ib=kb.indexOf(x);out.push(['↕','chg',`${lab(b[ib])}: #${ia+1} → #${ib+1}`])}});
+  b.forEach((p,jj)=>{const ii=ka.indexOf(kb[jj]);if(ii>=0&&(a[ii].type||'checkpoint')!==(p.type||'checkpoint'))out.push(['⇄','chg',`${lab(p)}: ${tn(a[ii].type)} → ${tn(p.type)}`])});
+  return out;
+}
+$('saveRoute').onclick=async()=>{
+  if(activeRun)return alert('Route editing is locked during an active run.');
+  const n=$('routeName').value.trim();if(!n)return alert('Give this route a name.');
+  const T=ET(),had=Object.prototype.hasOwnProperty.call(routes,n);
+  if(had&&n!==editingRoute&&!(await askModal(T.replaceQ.replace('{n}',n),T.replace)))return;
+  const prevRaw=had?JSON.stringify(routes[n]):null,prev=had?normalizeRoute(routes[n]):[];
+  routes[n]=points.map(p=>({...p}));editingRoute=n;
+  refreshRouteSelect();$('savedRoutes').value=n;saveData();refreshEditState();
+  const rows=had?diffRoute(prev,points,T):[];
+  const body=had?(rows.length?rows.map(r=>`<div class="diff-row diff-${r[1]}"><span class="diff-ic">${r[0]}</span><span>${safe(r[2])}</span></div>`).join(''):`<div class="diff-row"><span class="diff-ic">✓</span><span>${T.nochange}</span></div>`)
+    :points.slice(0,8).map((p,i)=>`<div class="diff-row"><span class="diff-ic">${i+1}</span><span>${safe(String(p.name||'').split(',')[0])}</span></div>`).join('')+(points.length>8?`<div class="diff-row"><span class="diff-ic">…</span><span>+${points.length-8}</span></div>`:'');
+  const o=rctModal(`<div class="rs-kicker">${had?T.updated:T.saved} · ${T.stopsN.replace('{n}',points.length)}</div><div class="rs-route">${safe(n)}</div><div class="rs-list diff-list">${body}</div>
+    <div class="rs-actions">${had&&!rows.length?'':`<button type="button" data-a="undo">${T.undo}</button>`}<button type="button" class="rs-save" data-a="ok">${T.ok}</button></div>`);
+  o.addEventListener('click',e=>{const a=e.target.closest('button')?.dataset.a;if(!a)return;
+    if(a==='undo'){if(prevRaw)routes[n]=JSON.parse(prevRaw);else{delete routes[n];if(editingRoute===n)editingRoute=null}saveData();refreshRouteSelect();refreshEditState()}
+    o.remove()});
+};
+['loadRoute'].forEach(id=>$(id).addEventListener('click',()=>{const n=$('savedRoutes').value;if(!activeRun&&n&&routes[n]&&$('routeName').value===n)editingRoute=n;refreshEditState()}));
+$('savedRoutes').addEventListener('change',()=>{const n=$('savedRoutes').value;if(!activeRun&&n&&routes[n]&&$('routeName').value===n)editingRoute=n;refreshEditState()});
+$('deleteRoute').addEventListener('click',refreshEditState);
+$('clearPoints').addEventListener('click',()=>{editingRoute=null;refreshEditState()});
+$('routeName').addEventListener('input',refreshEditState);
+refreshEditorTexts();
 const MIDT={"en": "You are about {km} km into the route, between {a} and {b}.\n\nOK = start from here\nCancel = start at the first checkpoint", "nl": "Je bent ongeveer {km} km op de route, tussen {a} en {b}.\n\nOK = vanaf hier starten\nAnnuleren = starten bij het eerste checkpoint", "es": "Estás a unos {km} km de la ruta, entre {a} y {b}.\n\nAceptar = empezar desde aquí\nCancelar = empezar en el primer punto de control", "de": "Du bist etwa {km} km auf der Route, zwischen {a} und {b}.\n\nOK = von hier starten\nAbbrechen = am ersten Checkpoint starten", "fr": "Vous êtes à environ {km} km sur l’itinéraire, entre {a} et {b}.\n\nOK = partir d’ici\nAnnuler = partir du premier point de contrôle"};
 $('startRun').onclick=async()=>{
   if(canFs&&localStorage.getItem('rct_fs')!=='0')enterFs();
