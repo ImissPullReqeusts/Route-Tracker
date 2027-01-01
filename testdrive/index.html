@@ -52,19 +52,31 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
     <div class="status" id="status" style="margin-top:8px">Choose a route to begin.</div>
   </section>
   <section class="card">
-    <h2>Speed limit</h2>
-    <label for="maxSpeed">Maximum speed: <b id="maxSpeedLabel">100 km/h</b></label>
-    <input id="maxSpeed" type="range" min="20" max="160" step="5" value="100">
-    <label for="accel" style="margin-top:10px">Acceleration: <b id="accelLabel">25 km/h/s</b></label>
-    <input id="accel" type="range" min="5" max="60" step="5" value="25">
+    <h2>Gearbox & cruise</h2>
+    <div class="row" style="align-items:center;margin-bottom:8px">
+      <div><label>Current gear</label><div id="gearDisplay" style="font-size:25px;font-weight:800">1</div></div>
+      <div><label>Gear speed range</label><b id="gearRange">0–30 km/h</b></div>
+    </div>
+    <div class="row">
+      <button id="shiftDown">Q · Shift down</button>
+      <button id="shiftUp">E · Shift up</button>
+    </div>
+    <div class="row" style="margin-top:7px">
+      <button id="reverseBtn">R · Reverse</button>
+      <button id="cruiseBtn">C · Cruise OFF</button>
+    </div>
+    <label for="maxSpeed" style="margin-top:10px">Maximum speed: <b id="maxSpeedLabel">130 km/h</b></label>
+    <input id="maxSpeed" type="range" min="100" max="180" step="5" value="130">
+    <label for="accel" style="margin-top:10px">Acceleration: <b id="accelLabel">6 km/h/s</b></label>
+    <input id="accel" type="range" min="2" max="20" step="1" value="6">
   </section>
   <section>
     <h2>Controls</h2>
     <div class="keys">
       <div></div><div class="key" id="keyW">W / ↑<br>Accelerate</div><div></div>
-      <div class="key" id="keyA">A / ←<br>Turn left at junction</div><div class="key" id="keyS">S / ↓<br>Brake</div><div class="key" id="keyD">D / →<br>Turn right at junction</div>
+      <div class="key" id="keyA">A<br>Left at junction</div><div class="key" id="keyS">S / ↓<br>Brake</div><div class="key" id="keyD">D<br>Right at junction</div>
     </div>
-    <p class="help" style="margin-top:8px">Controller: RT accelerate, LT brake. At a junction choose left/right; W continues straight. Press Start to pause/resume.</p>
+    <p class="help" style="margin-top:8px">W accelerate · S brake · Q/E gears · R reverse (only stopped) · C cruise control. Controller: RT/LT accelerate/brake.</p>
   </section>
   <section class="card">
     <h2>Route progress</h2>
@@ -86,6 +98,8 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
   const frame = $('tracker');
   let routeName='', routePoints=[], road=[], totalMeters=0;
   let speedKmh=0, lastFrame=0, raf=0, travelledMeters=0;
+  let gear=1, reverse=false, cruise=false, cruiseSpeed=0;
+  const gearCaps=[30,50,60,80,100];
   let driving=false, paused=false, mockInstalled=false, watchCallbacks=new Map(), watchId=1, lastGpsSent=0;
   let routeReady=false, graph=new Map(), nodeCoords=new Map(), currentNode=null, previousNode=null;
   let edge=null, edgeProgress=0, atJunction=false, junctionOptions=[], pendingFetch=false, lastNetworkFetchAt=0;
@@ -94,6 +108,36 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
   const rad=x=>x*Math.PI/180;
   function setStatus(s){$('status').textContent=s;$('overlayState').textContent=s;}
   function validPoint(p){return p&&Number.isFinite(+p.lat)&&Number.isFinite(+(p.lon??p.lng))&&(+p.lat!==0||+(p.lon??p.lng)!==0)}
+  function gearCap(){return gearCaps[gear-1]??+$('maxSpeed').value;}
+  function gearFloor(g){return [0,30,50,60,80,100][g-1]??100;}
+  function updateGearUI(){
+    $('gearDisplay').textContent=reverse?'R':String(gear);
+    $('gearRange').textContent=reverse?'0–30 km/h':`${gearFloor(gear)}–${gearCap()} km/h`;
+    $('reverseBtn').textContent=reverse?'R · Forward':'R · Reverse';
+    $('cruiseBtn').textContent=cruise?`C · Cruise ${Math.round(cruiseSpeed)} km/h`:'C · Cruise OFF';
+    $('cruiseBtn').classList.toggle('primary',cruise);
+  }
+  function shift(delta){
+    if(reverse)return;
+    gear=Math.max(1,Math.min(6,gear+delta));cruise=false;updateGearUI();
+    setStatus(`Gear ${gear} selected · ${gearFloor(gear)}–${gearCap()} km/h.`);
+  }
+  function toggleReverse(){
+    if(speedKmh>0.5){setStatus('Stop completely before selecting reverse.');return;}
+    if(!reverse&&atJunction&&previousNode&&currentNode){
+      const a=nodeCoords.get(String(previousNode)),b=nodeCoords.get(String(currentNode));
+      if(a&&b){edge={from:String(previousNode),to:String(currentNode),length:haversine(a,b)};edgeProgress=edge.length;atJunction=false;}
+    }
+    reverse=!reverse;cruise=false;speedKmh=0;updateGearUI();
+    setStatus(reverse?'Reverse selected. Hold W to reverse, up to 30 km/h.':'Forward selected.');
+  }
+  function toggleCruise(){
+    if(reverse){setStatus('Cruise control is unavailable in reverse.');return;}
+    if(cruise){cruise=false;setStatus('Cruise control off.');}
+    else if(speedKmh<10){setStatus('Reach at least 10 km/h before enabling cruise control.');return;}
+    else{cruise=true;cruiseSpeed=speedKmh;setStatus(`Cruise control holding ${Math.round(cruiseSpeed)} km/h.`);}
+    updateGearUI();
+  }
   function refreshRoutes(){
     let stored={};try{stored=JSON.parse(localStorage.getItem('rct_routes')||'{}')||{}}catch{}
     const names=Object.keys(stored);$('routeSelect').replaceChildren(new Option('Select a saved route…',''));
@@ -105,7 +149,7 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
     const raw=stored[name],arr=Array.isArray(raw)?raw:(raw?.points||raw?.stops||[]);
     routePoints=arr.filter(validPoint).map(p=>({...p,lat:+p.lat,lon:+(p.lon??p.lng)}));
     if(routePoints.length<2){setStatus('This route needs at least two geocoded points.');$('start').disabled=true;return false}
-    routeName=name;routeReady=false;road=[];totalMeters=0;speedKmh=0;travelledMeters=0;graph.clear();nodeCoords.clear();edge=null;currentNode=null;previousNode=null;atJunction=false;
+    routeName=name;routeReady=false;road=[];totalMeters=0;speedKmh=0;gear=1;reverse=false;cruise=false;updateGearUI();travelledMeters=0;graph.clear();nodeCoords.clear();edge=null;currentNode=null;previousNode=null;atJunction=false;
     localStorage.setItem('rct_points',JSON.stringify(routePoints));localStorage.setItem('rct_live_start','0');
     $('start').disabled=true;setStatus('Loading Route Tracker and road network…');frame.src=MAIN_URL;return true;
   }
@@ -124,7 +168,7 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
     const t=Math.max(0,Math.min(1,edgeProgress/Math.max(1,edge.length)));
     return {lat:a.lat+(b.lat-a.lat)*t,lon:a.lon+(b.lon-a.lon)*t};
   }
-  function makePosition(){const p=currentPosition();return {coords:{latitude:p.lat,longitude:p.lon,accuracy:5,altitude:null,altitudeAccuracy:null,heading:edge?bearing(nodeCoords.get(String(edge.from)),nodeCoords.get(String(edge.to))):null,speed:speedKmh/3.6},timestamp:Date.now()};}
+  function makePosition(){const p=currentPosition();return {coords:{latitude:p.lat,longitude:p.lon,accuracy:5,altitude:null,altitudeAccuracy:null,heading:edge?((bearing(nodeCoords.get(String(edge.from)),nodeCoords.get(String(edge.to)))+(reverse?180:0))%360):null,speed:speedKmh/3.6},timestamp:Date.now()};}
   function sendGps(force=false){if(!mockInstalled)return;const now=performance.now();if(!force&&now-lastGpsSent<450)return;lastGpsSent=now;const p=makePosition();for(const cb of watchCallbacks.values()){try{cb(p)}catch(e){console.error(e)}}}
   function haversine(a,b){const R=6371000,dLat=rad(b.lat-a.lat),dLon=rad(b.lon-a.lon);const x=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(x));}
   function bearing(a,b){if(!a||!b)return 0;const y=Math.sin(rad(b.lon-a.lon))*Math.cos(rad(b.lat));const x=Math.cos(rad(a.lat))*Math.sin(rad(b.lat))-Math.sin(rad(a.lat))*Math.cos(rad(b.lat))*Math.cos(rad(b.lon-a.lon));return (Math.atan2(y,x)*180/Math.PI+360)%360;}
@@ -212,27 +256,52 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
     const deadline=Date.now()+15000;while(Date.now()<deadline&&!w.document.body.classList.contains('run-active'))await new Promise(r=>setTimeout(r,150));
     if(!w.document.body.classList.contains('run-active')){setStatus('Route Tracker did not start. Check whether it showed a confirmation or error.');return;}
     driving=true;paused=false;speedKmh=0;travelledMeters=0;lastFrame=performance.now();lastGpsSent=0;sendGps(true);
-    $('pause').disabled=false;$('reset').disabled=false;$('stop').disabled=false;setStatus('Driving. W accelerates, S brakes. At junctions use A / D; W continues straight.');cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);
+    $('pause').disabled=false;$('reset').disabled=false;$('stop').disabled=false;setStatus('Driving. W accelerates, S brakes. Q/E shift gears; R selects reverse; C toggles cruise.');cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);
   });
   function pauseDrive(){paused=!paused;if(paused){speedKmh=0;setStatus('Paused.')}else{lastFrame=performance.now();setStatus('Driving. W accelerates, S brakes; A/D choose at junctions.')} $('pause').textContent=paused?'Resume':'Pause';sendGps();}
   $('pause').addEventListener('click',()=>{if(driving)pauseDrive()});
-  $('reset').addEventListener('click',()=>{speedKmh=0;travelledMeters=0;previousNode=null;atJunction=false;edge=null;initNetwork().then(()=>{sendGps(true);$('distance').textContent='0.00 km driven';setStatus('Back at the starting road. Route Tracker run was not reset; finish/restart it there if needed.')}).catch(e=>setStatus('Reset failed: '+e.message));});
+  $('reset').addEventListener('click',()=>{speedKmh=0;gear=1;reverse=false;cruise=false;updateGearUI();travelledMeters=0;previousNode=null;atJunction=false;edge=null;initNetwork().then(()=>{sendGps(true);$('distance').textContent='0.00 km driven';setStatus('Back at the starting road. Route Tracker run was not reset; finish/restart it there if needed.')}).catch(e=>setStatus('Reset failed: '+e.message));});
   $('stop').addEventListener('click',stopDrive);
-  function stopDrive(){driving=false;paused=false;speedKmh=0;keys.clear();cancelAnimationFrame(raf);$('pause').disabled=true;$('reset').disabled=true;$('stop').disabled=true;$('pause').textContent='Pause';sendGps();setStatus('Drive stopped. The Route Tracker route remains open until you finish it there.');}
+  function stopDrive(){driving=false;paused=false;speedKmh=0;cruise=false;updateGearUI();keys.clear();cancelAnimationFrame(raf);$('pause').disabled=true;$('reset').disabled=true;$('stop').disabled=true;$('pause').textContent='Pause';sendGps();setStatus('Drive stopped. The Route Tracker route remains open until you finish it there.');}
   async function tick(now){
     if(!driving)return;const dt=Math.min(.1,Math.max(0,(now-lastFrame)/1000));lastFrame=now;
     let accel=keys.has('w')||keys.has('arrowup'),brake=keys.has('s')||keys.has('arrowdown');
     const gp=navigator.getGamepads?.()||[];for(const g of gp){if(!g)continue;accel||=(g.buttons?.[7]?.value||0)>.08;brake||=(g.buttons?.[6]?.value||0)>.08;}
-    if(!paused){if(!pendingFetch&&travelledMeters-lastNetworkFetchAt>450){pendingFetch=true;const p=currentPosition();fetchRoadNetwork(p.lat,p.lon).catch(err=>console.warn('Road network refresh failed',err)).finally(()=>{pendingFetch=false;lastNetworkFetchAt=travelledMeters;});}const max=+$('maxSpeed').value,acc=+$('accel').value;if(accel)speedKmh=Math.min(max,speedKmh+acc*dt);else if(brake)speedKmh=Math.max(0,speedKmh-acc*2.2*dt);else speedKmh=Math.max(0,speedKmh-3*dt);
-      if(atJunction){if(keys.has('a'))await chooseJunction('left');else if(keys.has('d'))await chooseJunction('right');else if(accel)await chooseJunction('straight');}
-      if(edge&&!atJunction&&speedKmh>0){const move=speedKmh/3.6*dt;edgeProgress+=move;travelledMeters+=move;if(edgeProgress>=edge.length)await arriveNode();}
+    if(!paused){
+      if(!pendingFetch&&travelledMeters-lastNetworkFetchAt>450){pendingFetch=true;const p=currentPosition();fetchRoadNetwork(p.lat,p.lon).catch(err=>console.warn('Road network refresh failed',err)).finally(()=>{pendingFetch=false;lastNetworkFetchAt=travelledMeters;});}
+      const acc=+$('accel').value;
+      if(brake){cruise=false;speedKmh=Math.max(0,speedKmh-acc*2.0*dt);
+        if(!reverse){const thresholds=[30,50,60,80,100];while(gear>1&&speedKmh<thresholds[gear-2]-1)gear--;updateGearUI();}
+      } else if(accel){cruise=false;speedKmh=Math.min(reverse?30:gearCap(),speedKmh+acc*dt);}
+      else if(cruise){speedKmh=Math.min(cruiseSpeed,gearCap(),speedKmh+acc*.8*dt);if(speedKmh<cruiseSpeed-1)speedKmh=Math.min(cruiseSpeed,gearCap(),speedKmh+acc*.8*dt);}
+      else speedKmh=Math.max(0,speedKmh-1.2*dt);
+      if(atJunction){if(keys.has('a'))await chooseJunction('left');else if(keys.has('d'))await chooseJunction('right');else if(accel&&!reverse)await chooseJunction('straight');}
+      if(edge&&!atJunction&&speedKmh>0){
+        const move=speedKmh/3.6*dt;
+        if(reverse){
+          edgeProgress-=move;travelledMeters=Math.max(0,travelledMeters-move);
+          if(edgeProgress<=0){edgeProgress=0;speedKmh=0;setStatus('Reverse reached the start of this road segment. Select a direction at the junction or drive forward.');}
+        }else{
+          edgeProgress+=move;travelledMeters+=move;if(edgeProgress>=edge.length)await arriveNode();
+        }
+      }
     }
-    $('speed').textContent=Math.round(speedKmh);$('overlaySpeed').textContent=Math.round(speedKmh)+' km/h';$('distance').textContent=`${(travelledMeters/1000).toFixed(2)} km driven · ${(totalMeters/1000).toFixed(2)} km planned`;
+    $('speed').textContent=(reverse&&speedKmh>0?'-':'')+Math.round(speedKmh);$('overlaySpeed').textContent=(reverse&&speedKmh>0?'-':'')+Math.round(speedKmh)+' km/h';$('distance').textContent=`${(travelledMeters/1000).toFixed(2)} km driven · ${(totalMeters/1000).toFixed(2)} km planned`;
     const p=currentPosition();$('position').textContent=`${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}${atJunction?' · waiting for turn':''}`;sendGps();raf=requestAnimationFrame(tick);
   }
-  window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)){e.preventDefault();if(k===' '&&driving)pauseDrive();else keys.add(k)}});
+  window.addEventListener('keydown',e=>{
+    const k=e.key.toLowerCase();
+    if(['w','a','s','d','q','e','r','c','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();
+    if(e.repeat&&['q','e','r','c',' '].includes(k))return;
+    if(k==='q'){shift(-1);return;}if(k==='e'){shift(1);return;}if(k==='r'){toggleReverse();return;}if(k==='c'){toggleCruise();return;}
+    if(k===' '&&driving){pauseDrive();return;}keys.add(k);
+  });
   window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>keys.clear());
-  $('maxSpeed').addEventListener('input',e=>$('maxSpeedLabel').textContent=e.target.value+' km/h');$('accel').addEventListener('input',e=>$('accelLabel').textContent=e.target.value+' km/h/s');
+  $('shiftDown').addEventListener('click',()=>shift(-1));$('shiftUp').addEventListener('click',()=>shift(1));
+  $('reverseBtn').addEventListener('click',toggleReverse);$('cruiseBtn').addEventListener('click',toggleCruise);
+  $('maxSpeed').addEventListener('input',e=>{$('maxSpeedLabel').textContent=e.target.value+' km/h';updateGearUI();});
+  $('accel').addEventListener('input',e=>$('accelLabel').textContent=e.target.value+' km/h/s');
+  updateGearUI();
   refreshRoutes();window.addEventListener('storage',e=>{if(e.key==='rct_routes')refreshRoutes()});
 })();
 
