@@ -22,7 +22,7 @@ label{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}
 input[type=range]{width:100%;padding:0;accent-color:var(--accent)}
 .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;text-align:center}.key{background:#22344d;border:1px solid #405a7b;border-radius:7px;padding:8px 3px;font-size:12px}.key.active{background:#155b8e;border-color:#64b9ff}
 .stage{position:relative;min-width:0;min-height:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0d1726}
-iframe{width:100%;height:100%;border:0;background:white}
+iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
 .overlay{position:absolute;top:10px;left:10px;background:#0b1220e8;border:1px solid #526783;border-radius:9px;padding:8px 11px;pointer-events:none}
 .overlay b{font-size:18px;font-variant-numeric:tabular-nums}.overlay small{display:block;color:#b8c9dd}
 .help{font-size:12px}.warning{color:#ffd28a}
@@ -62,16 +62,16 @@ iframe{width:100%;height:100%;border:0;background:white}
     <h2>Controls</h2>
     <div class="keys">
       <div></div><div class="key" id="keyW">W / ↑<br>Accelerate</div><div></div>
-      <div class="key" id="keyA">A / ←<br>Steer left</div><div class="key" id="keyS">S / ↓<br>Brake</div><div class="key" id="keyD">D / →<br>Steer right</div>
+      <div class="key" id="keyA">A / ←<br>Turn left at junction</div><div class="key" id="keyS">S / ↓<br>Brake</div><div class="key" id="keyD">D / →<br>Turn right at junction</div>
     </div>
-    <p class="help" style="margin-top:8px">Controller: RT accelerate, LT brake, left stick steer. Press Start to pause/resume.</p>
+    <p class="help" style="margin-top:8px">Controller: RT accelerate, LT brake. At a junction choose left/right; W continues straight. Press Start to pause/resume.</p>
   </section>
   <section class="card">
     <h2>Route progress</h2>
     <p id="distance">0.00 / — km</p>
     <p id="position" class="help" style="margin-top:5px">Waiting for route…</p>
   </section>
-  <p class="help warning">Keep this tab open. The simulator drives along the road route and sends simulated GPS fixes to the Route Tracker page.</p>
+  <p class="help warning">Keep this tab open. The simulator follows OpenStreetMap roads. At junctions choose left/right with A/D, or continue straight with W. Simulated GPS is sent to Route Tracker.</p>
 </aside>
 <div class="stage">
   <iframe id="tracker" title="Route Tracker"></iframe>
@@ -84,184 +84,158 @@ iframe{width:100%;height:100%;border:0;background:white}
   const MAIN_URL = new URL('../', location.href).href;
   const $ = id => document.getElementById(id);
   const frame = $('tracker');
-  let routeName = '', routePoints = [], road = [], cumulative = [], totalMeters = 0;
-  let distanceAlong = 0, speedKmh = 0, lateralMeters = 0, lastFrame = 0, raf = 0;
-  let driving = false, paused = false, mockInstalled = false, watchCallbacks = new Map(), watchId = 1, lastGpsSent = 0;
-  const keys = new Set();
-  let gamepadIndex = null;
-  let routeReady = false;
-
-  function setStatus(s){ $('status').textContent = s; $('overlayState').textContent = s; }
-  function trackerWindow(){ try{return frame.contentWindow}catch{return null} }
-  function validPoint(p){return p && Number.isFinite(+p.lat) && Number.isFinite(+p.lon) && (+p.lat!==0 || +p.lon!==0)}
+  let routeName='', routePoints=[], road=[], totalMeters=0;
+  let speedKmh=0, lastFrame=0, raf=0, travelledMeters=0;
+  let driving=false, paused=false, mockInstalled=false, watchCallbacks=new Map(), watchId=1, lastGpsSent=0;
+  let routeReady=false, graph=new Map(), nodeCoords=new Map(), currentNode=null, previousNode=null;
+  let edge=null, edgeProgress=0, atJunction=false, junctionOptions=[], pendingFetch=false, lastNetworkFetchAt=0;
+  const keys=new Set();
+  const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+  const rad=x=>x*Math.PI/180;
+  function setStatus(s){$('status').textContent=s;$('overlayState').textContent=s;}
+  function validPoint(p){return p&&Number.isFinite(+p.lat)&&Number.isFinite(+(p.lon??p.lng))&&(+p.lat!==0||+(p.lon??p.lng)!==0)}
   function refreshRoutes(){
-    let stored={};
-    try{stored=JSON.parse(localStorage.getItem('rct_routes')||'{}')||{}}catch{}
-    const names=Object.keys(stored);
-    $('routeSelect').replaceChildren(new Option('Select a saved route…',''));
-    names.forEach(n=>$('routeSelect').add(new Option(n,n)));
-    $('start').disabled=!names.length;
+    let stored={};try{stored=JSON.parse(localStorage.getItem('rct_routes')||'{}')||{}}catch{}
+    const names=Object.keys(stored);$('routeSelect').replaceChildren(new Option('Select a saved route…',''));
+    names.forEach(n=>$('routeSelect').add(new Option(n,n)));$('start').disabled=!names.length;
     if(!names.length)setStatus('No saved routes found. Save one in the main Route Tracker first.');
   }
   function loadRoute(name){
     let stored={};try{stored=JSON.parse(localStorage.getItem('rct_routes')||'{}')||{}}catch{}
-    const raw=stored[name];
-    const arr=Array.isArray(raw)?raw:(raw?.points||raw?.stops||[]);
-    routePoints=arr.filter(validPoint).map(p=>({...p,lat:+p.lat,lon:+p.lon}));
+    const raw=stored[name],arr=Array.isArray(raw)?raw:(raw?.points||raw?.stops||[]);
+    routePoints=arr.filter(validPoint).map(p=>({...p,lat:+p.lat,lon:+(p.lon??p.lng)}));
     if(routePoints.length<2){setStatus('This route needs at least two geocoded points.');$('start').disabled=true;return false}
-    routeName=name;routeReady=false;road=[];cumulative=[];distanceAlong=0;speedKmh=0;lateralMeters=0;
-    // Set shared same-origin storage BEFORE the app loads, so its startup reads this route.
-    localStorage.setItem('rct_points',JSON.stringify(routePoints));
-    localStorage.setItem('rct_live_start','0');
-    $('start').disabled=true;setStatus('Loading road geometry…');
-    frame.src=MAIN_URL;
-    return true;
+    routeName=name;routeReady=false;road=[];totalMeters=0;speedKmh=0;travelledMeters=0;graph.clear();nodeCoords.clear();edge=null;currentNode=null;previousNode=null;atJunction=false;
+    localStorage.setItem('rct_points',JSON.stringify(routePoints));localStorage.setItem('rct_live_start','0');
+    $('start').disabled=true;setStatus('Loading Route Tracker and road network…');frame.src=MAIN_URL;return true;
   }
   function installMockGps(){
-    const w=trackerWindow();
-    if(!w)return false;
+    const w=frame.contentWindow;if(!w)return false;
     try{
-      const geo={
-        getCurrentPosition(success,error,options){ if(typeof success==='function')success(makePosition()); },
-        watchPosition(success,error,options){const id=watchId++;watchCallbacks.set(id,success);if(typeof success==='function')success(makePosition());return id;},
-        clearWatch(id){watchCallbacks.delete(id);}
-      };
-      Object.defineProperty(w.navigator,'geolocation',{configurable:true,value:geo});
-      mockInstalled=true;
-      return true;
+      const geo={getCurrentPosition(success){if(typeof success==='function')success(makePosition())},watchPosition(success){const id=watchId++;watchCallbacks.set(id,success);if(typeof success==='function')success(makePosition());return id},clearWatch(id){watchCallbacks.delete(id)}};
+      Object.defineProperty(w.navigator,'geolocation',{configurable:true,value:geo});mockInstalled=true;return true;
     }catch(e){setStatus('Could not enable simulated GPS: '+e.message);return false}
   }
-  function makePosition(){
-    const c=pointAt(distanceAlong,lateralMeters);
-    const heading=headingAt(distanceAlong);
-    return {coords:{latitude:c.lat,longitude:c.lon,accuracy:5,altitude:null,altitudeAccuracy:null,heading,speed:speedKmh/3.6},timestamp:Date.now()};
+  function currentPosition(){
+    if(!currentNode)return {lat:routePoints[0]?.lat||0,lon:routePoints[0]?.lon||0};
+    const a=nodeCoords.get(String(edge?.from??currentNode))||nodeCoords.get(String(currentNode));
+    const b=edge?nodeCoords.get(String(edge.to)):null;
+    if(!a||!b||!edge)return {lat:a?.lat||routePoints[0].lat,lon:a?.lon||routePoints[0].lon};
+    const t=Math.max(0,Math.min(1,edgeProgress/Math.max(1,edge.length)));
+    return {lat:a.lat+(b.lat-a.lat)*t,lon:a.lon+(b.lon-a.lon)*t};
   }
-  function sendGps(force=false){
-    if(!mockInstalled)return;
-    const now=performance.now();
-    if(!force && now-lastGpsSent<500)return;
-    lastGpsSent=now;
-    const pos=makePosition();
-    for(const cb of watchCallbacks.values()){try{cb(pos)}catch(e){console.error(e)}}
+  function makePosition(){const p=currentPosition();return {coords:{latitude:p.lat,longitude:p.lon,accuracy:5,altitude:null,altitudeAccuracy:null,heading:edge?bearing(nodeCoords.get(String(edge.from)),nodeCoords.get(String(edge.to))):null,speed:speedKmh/3.6},timestamp:Date.now()};}
+  function sendGps(force=false){if(!mockInstalled)return;const now=performance.now();if(!force&&now-lastGpsSent<450)return;lastGpsSent=now;const p=makePosition();for(const cb of watchCallbacks.values()){try{cb(p)}catch(e){console.error(e)}}}
+  function haversine(a,b){const R=6371000,dLat=rad(b.lat-a.lat),dLon=rad(b.lon-a.lon);const x=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(x));}
+  function bearing(a,b){if(!a||!b)return 0;const y=Math.sin(rad(b.lon-a.lon))*Math.cos(rad(b.lat));const x=Math.cos(rad(a.lat))*Math.sin(rad(b.lat))-Math.sin(rad(a.lat))*Math.cos(rad(b.lat))*Math.cos(rad(b.lon-a.lon));return (Math.atan2(y,x)*180/Math.PI+360)%360;}
+  function angleDelta(from,to){return ((to-from+540)%360)-180;}
+  function addEdge(from,to,way){const k=String(from);if(!graph.has(k))graph.set(k,[]);const list=graph.get(k);if(!list.some(e=>String(e.to)===String(to)&&e.wayId===way.id))list.push({from:String(from),to:String(to),wayId:way.id,name:way.tags?.name||way.tags?.ref||way.tags?.highway||'road'});}
+  async function fetchRoadNetwork(lat,lon){
+    let lastErr;
+    const query=`[out:json][timeout:20];way(around:550,${lat},${lon})["highway"]["highway"!="footway"]["highway"!="path"]["highway"!="cycleway"]["highway"!="steps"]["highway"!="pedestrian"];(._;>;);out body;`;
+    for(const endpoint of OVERPASS){
+      try{
+        const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query)});
+        if(!res.ok)throw new Error('Road network service HTTP '+res.status);
+        const data=await res.json();
+        for(const el of data.elements||[])if(el.type==='node')nodeCoords.set(String(el.id),{lat:el.lat,lon:el.lon});
+        for(const way of data.elements||[]){
+          if(way.type!=='way'||!Array.isArray(way.nodes)||way.nodes.length<2)continue;
+          const reverse=way.tags?.oneway==='-1';
+          const oneway=way.tags?.oneway==='yes'||reverse||way.tags?.junction==='roundabout';
+          for(let i=1;i<way.nodes.length;i++){
+            const a=reverse?way.nodes[i]:way.nodes[i-1],b=reverse?way.nodes[i-1]:way.nodes[i];
+            addEdge(a,b,way);if(!oneway)addEdge(b,a,way);
+          }
+        }
+        if(nodeCoords.size){lastNetworkFetchAt=travelledMeters;return;}
+      }catch(e){lastErr=e}
+    }
+    throw lastErr||new Error('No nearby roads were returned by OpenStreetMap.');
   }
-  const rad=x=>x*Math.PI/180;
-  function haversine(a,b){
-    const R=6371000,dLat=rad(b.lat-a.lat),dLon=rad(b.lon-a.lon);
-    const x=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;
-    return 2*R*Math.asin(Math.sqrt(x));
+  async function initNetwork(){
+    await fetchRoadNetwork(routePoints[0].lat,routePoints[0].lon);
+    let best=null,bestDist=Infinity;
+    for(const [id,p] of nodeCoords){const d=haversine(routePoints[0],p);if(d<bestDist){bestDist=d;best=id}}
+    if(!best||bestDist>180)throw new Error('Could not find a nearby drivable road (nearest road node '+Math.round(bestDist)+' m away).');
+    currentNode=best;previousNode=null;
+    const desired=bearing(routePoints[0],routePoints[1]);
+    const choices=(graph.get(String(currentNode))||[]).map(e=>({...e,delta:Math.abs(angleDelta(desired,bearing(nodeCoords.get(String(e.from)),nodeCoords.get(String(e.to)))))})).sort((a,b)=>a.delta-b.delta);
+    if(!choices.length)throw new Error('No road exits found at the starting point.');
+    setEdge(choices[0]);
   }
-  function buildCumulative(){
-    cumulative=[0];for(let i=1;i<road.length;i++)cumulative.push(cumulative[i-1]+haversine(road[i-1],road[i]));
-    totalMeters=cumulative[cumulative.length-1]||0;
+  function setEdge(e){edge={...e,length:haversine(nodeCoords.get(String(e.from)),nodeCoords.get(String(e.to)))};edgeProgress=0;currentNode=String(e.from);atJunction=false;junctionOptions=[];}
+  async function optionsAtNode(){
+    let opts=(graph.get(String(currentNode))||[]).filter(e=>String(e.to)!==String(previousNode));
+    if(!opts.length){const p=nodeCoords.get(String(currentNode));await fetchRoadNetwork(p.lat,p.lon);opts=(graph.get(String(currentNode))||[]).filter(e=>String(e.to)!==String(previousNode));}
+    const incoming=previousNode?bearing(nodeCoords.get(String(previousNode)),nodeCoords.get(String(currentNode))):edge?bearing(nodeCoords.get(String(edge.from)),nodeCoords.get(String(edge.to))):0;
+    return opts.map(e=>({...e,delta:angleDelta(incoming,bearing(nodeCoords.get(String(e.from)),nodeCoords.get(String(e.to))))}));
   }
-  function pointAt(m,offset=0){
-    if(!road.length)return {lat:0,lon:0};
-    m=Math.max(0,Math.min(totalMeters,m));
-    let lo=0,hi=cumulative.length-1;
-    while(lo<hi){const mid=(lo+hi)>>1;if(cumulative[mid]<m)lo=mid+1;else hi=mid}
-    const i=Math.max(1,lo),a=road[i-1],b=road[i],span=cumulative[i]-cumulative[i-1],t=span?(m-cumulative[i-1])/span:0;
-    let lat=a.lat+(b.lat-a.lat)*t,lon=a.lon+(b.lon-a.lon)*t;
-    if(offset){const br=bearing(a,b),dLat=(offset*Math.cos(rad(br)))/111320,dLon=(offset*Math.sin(rad(br)))/(111320*Math.cos(rad(lat)||0.0001));lat+=dLat;lon+=dLon}
-    return {lat,lon};
+  function pickOption(opts,turn){
+    if(!opts.length)return null;
+    if(turn==='left'){const left=opts.filter(x=>x.delta< -18).sort((a,b)=>a.delta-b.delta);return left[0]||null;}
+    if(turn==='right'){const right=opts.filter(x=>x.delta>18).sort((a,b)=>b.delta-a.delta);return right[0]||null;}
+    return [...opts].sort((a,b)=>Math.abs(a.delta)-Math.abs(b.delta))[0];
   }
-  function bearing(a,b){const y=Math.sin(rad(b.lon-a.lon))*Math.cos(rad(b.lat));const x=Math.cos(rad(a.lat))*Math.sin(rad(b.lat))-Math.sin(rad(a.lat))*Math.cos(rad(b.lat))*Math.cos(rad(b.lon-a.lon));return (Math.atan2(y,x)*180/Math.PI+360)%360}
-  function headingAt(m){return bearing(pointAt(Math.max(0,m-8)),pointAt(Math.min(totalMeters,m+8)))}
+  async function arriveNode(){
+    previousNode=edge.from;currentNode=edge.to;edge=null;edgeProgress=0;
+    let opts;try{opts=await optionsAtNode()}catch(e){setStatus('Could not load junction roads: '+e.message);paused=true;return}
+    if(!opts.length){setStatus('Dead end. Turn around or reset the drive.');paused=true;return}
+    if(opts.length===1){setEdge(opts[0]);return;}
+    atJunction=true;junctionOptions=opts;
+    setStatus('Junction ahead: hold A for left, D for right, or W to continue straight.');
+  }
+  async function chooseJunction(turn){
+    const choice=pickOption(junctionOptions,turn);
+    if(!choice){setStatus(turn==='left'?'No left-hand road here. Try straight or right.':'No right-hand road here. Try straight or left.');return false;}
+    const isTurn=turn!=='straight';
+    if(isTurn&&speedKmh>35){setStatus('Too fast to turn safely. Brake below 35 km/h, then choose '+turn+'.');return false;}
+    setEdge(choice);setStatus(isTurn?`Taking the ${turn} road.`:'Continuing straight.');return true;
+  }
   async function getRoad(){
     const coords=routePoints.map(p=>`${p.lon},${p.lat}`).join(';');
-    const url=`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=false`;
-    const res=await fetch(url);if(!res.ok)throw new Error('Road routing returned HTTP '+res.status);
-    const data=await res.json();if(data.code!=='Ok'||!data.routes?.[0]?.geometry?.coordinates?.length)throw new Error(data.message||'Could not calculate a road route.');
-    road=data.routes[0].geometry.coordinates.map(c=>({lon:c[0],lat:c[1]}));buildCumulative();
-    if(totalMeters<20)throw new Error('The calculated route is too short.');
+    const res=await fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=false&steps=false`);
+    if(!res.ok)throw new Error('Route distance service HTTP '+res.status);
+    const data=await res.json();if(data.code!=='Ok'||!data.routes?.[0])throw new Error(data.message||'Could not calculate the planned route distance.');
+    totalMeters=data.routes[0].distance||0;
   }
   async function prepare(){
-    try{
-      await getRoad();
-      const w=trackerWindow();
-      if(w){
-        // Keep the selected saved route active in the embedded Route Tracker.
-        w.localStorage.setItem('rct_points',JSON.stringify(routePoints));
-        w.localStorage.setItem('rct_live_start','0');
-        const name=w.document.getElementById('routeName');if(name)name.value=routeName;
-      }
-      routeReady=true;$('start').disabled=false;
-      $('distance').textContent=`0.00 / ${(totalMeters/1000).toFixed(2)} km`;
-      $('position').textContent=`${routePoints.length} stops · ${ (totalMeters/1000).toFixed(1)} km road route`;
-      setStatus('Ready. Start the Route Tracker run, then drive.');
+    try{await getRoad();await initNetwork();routeReady=true;$('start').disabled=false;$('distance').textContent=`0.00 / ${(totalMeters/1000).toFixed(2)} km planned`;$('position').textContent=`${routePoints.length} stops · ${ (totalMeters/1000).toFixed(1)} km planned route`;
+      setStatus('Ready. Start the Route Tracker route, then drive.');
     }catch(e){setStatus('Route error: '+e.message);console.error(e)}
   }
-  frame.addEventListener('load',()=>{
-    if(!routeName)return;
-    if(!installMockGps())return;
-    // Ensure the embedded app loads the selected route from the shared same-origin storage.
-    const w=trackerWindow();
-    try{w.localStorage.setItem('rct_points',JSON.stringify(routePoints));w.localStorage.setItem('rct_live_start','0');}catch{}
-    prepare();
+  frame.addEventListener('load',()=>{if(!routeName)return;if(!installMockGps())return;try{frame.contentWindow.localStorage.setItem('rct_points',JSON.stringify(routePoints));frame.contentWindow.localStorage.setItem('rct_live_start','0')}catch{}prepare();});
+  $('routeSelect').addEventListener('change',e=>{if(!e.target.value)return;if(driving)stopDrive();loadRoute(e.target.value)});
+  $('start').addEventListener('click',async()=>{
+    if(!routeReady)return;const w=frame.contentWindow,btn=w?.document.getElementById('startRun');if(!btn){setStatus('Route Tracker is still loading.');return}if(!mockInstalled&&!installMockGps())return;
+    setStatus('Starting the Route Tracker route…');btn.click();
+    const deadline=Date.now()+15000;while(Date.now()<deadline&&!w.document.body.classList.contains('run-active'))await new Promise(r=>setTimeout(r,150));
+    if(!w.document.body.classList.contains('run-active')){setStatus('Route Tracker did not start. Check whether it showed a confirmation or error.');return;}
+    driving=true;paused=false;speedKmh=0;travelledMeters=0;lastFrame=performance.now();lastGpsSent=0;sendGps(true);
+    $('pause').disabled=false;$('reset').disabled=false;$('stop').disabled=false;setStatus('Driving. W accelerates, S brakes. At junctions use A / D; W continues straight.');cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);
   });
-  $('routeSelect').addEventListener('change',e=>{
-    if(!e.target.value)return;
-    if(driving)stopDrive();
-    loadRoute(e.target.value);
-  });
-  $('start').addEventListener('click',()=>{
-    if(!routeReady)return;
-    const w=trackerWindow(),btn=w?.document.getElementById('startRun');
-    if(!btn){setStatus('Route Tracker is still loading.');return}
-    if(!mockInstalled&&!installMockGps())return;
-    // Refresh the mock's initial position and start the real app's normal run workflow.
-    btn.click();
-    driving=true;paused=false;speedKmh=0;lastFrame=performance.now();lastGpsSent=0;sendGps(true);
-    $('pause').disabled=false;$('reset').disabled=false;$('stop').disabled=false;
-    setStatus('Driving — use WASD or a controller.');
-    cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);
-  });
-  function pauseDrive(){
-    paused=!paused;if(paused){speedKmh=0;setStatus('Paused.')}else{lastFrame=performance.now();setStatus('Driving — use WASD or a controller.')}
-    $('pause').textContent=paused?'Resume':'Pause';sendGps();
-  }
+  function pauseDrive(){paused=!paused;if(paused){speedKmh=0;setStatus('Paused.')}else{lastFrame=performance.now();setStatus('Driving. W accelerates, S brakes; A/D choose at junctions.')} $('pause').textContent=paused?'Resume':'Pause';sendGps();}
   $('pause').addEventListener('click',()=>{if(driving)pauseDrive()});
-  $('reset').addEventListener('click',()=>{
-    distanceAlong=0;speedKmh=0;lateralMeters=0;sendGps();$('distance').textContent=`0.00 / ${(totalMeters/1000).toFixed(2)} km`;setStatus('Back at the route start. Route Tracker run was not reset; finish/restart it there if needed.');
-  });
+  $('reset').addEventListener('click',()=>{speedKmh=0;travelledMeters=0;previousNode=null;atJunction=false;edge=null;initNetwork().then(()=>{sendGps(true);$('distance').textContent='0.00 km driven';setStatus('Back at the starting road. Route Tracker run was not reset; finish/restart it there if needed.')}).catch(e=>setStatus('Reset failed: '+e.message));});
   $('stop').addEventListener('click',stopDrive);
-  function stopDrive(){
-    driving=false;paused=false;speedKmh=0;keys.clear();cancelAnimationFrame(raf);
-    $('pause').disabled=true;$('reset').disabled=true;$('stop').disabled=true;$('pause').textContent='Pause';
-    sendGps();setStatus('Drive stopped. The Route Tracker run remains open until you finish it there.');
-  }
-  function tick(now){
-    if(!driving){return}
-    const dt=Math.min(.1,Math.max(0,(now-lastFrame)/1000));lastFrame=now;
-    const gp=navigator.getGamepads?.()||[];
-    let accel=keys.has('w')||keys.has('arrowup'),brake=keys.has('s')||keys.has('arrowdown'),steer=(keys.has('a')||keys.has('arrowleft')?-1:0)+(keys.has('d')||keys.has('arrowright')?1:0);
-    for(const g of gp){if(!g)continue;const rt=g.buttons?.[7]?.value||0,lt=g.buttons?.[6]?.value||0;accel||=rt>.08;brake||=lt>.08;const ax=g.axes?.[0]||0;if(Math.abs(ax)>.15)steer=ax;}
-    if(!paused){
-      const max=+$('maxSpeed').value,acc=+$('accel').value;
-      if(accel)speedKmh=Math.min(max,speedKmh+acc*dt);
-      else if(brake)speedKmh=Math.max(0,speedKmh-acc*1.8*dt);
-      else speedKmh=Math.max(0,speedKmh-5*dt);
-      lateralMeters=Math.max(-22,Math.min(22,lateralMeters+steer*10*dt));
-      if(!steer)lateralMeters*=Math.pow(.08,dt);
-      distanceAlong=Math.min(totalMeters,distanceAlong+(speedKmh/3.6)*dt);
-      if(distanceAlong>=totalMeters){speedKmh=0;setStatus('End of route reached.');}
+  function stopDrive(){driving=false;paused=false;speedKmh=0;keys.clear();cancelAnimationFrame(raf);$('pause').disabled=true;$('reset').disabled=true;$('stop').disabled=true;$('pause').textContent='Pause';sendGps();setStatus('Drive stopped. The Route Tracker route remains open until you finish it there.');}
+  async function tick(now){
+    if(!driving)return;const dt=Math.min(.1,Math.max(0,(now-lastFrame)/1000));lastFrame=now;
+    let accel=keys.has('w')||keys.has('arrowup'),brake=keys.has('s')||keys.has('arrowdown');
+    const gp=navigator.getGamepads?.()||[];for(const g of gp){if(!g)continue;accel||=(g.buttons?.[7]?.value||0)>.08;brake||=(g.buttons?.[6]?.value||0)>.08;}
+    if(!paused){if(!pendingFetch&&travelledMeters-lastNetworkFetchAt>450){pendingFetch=true;const p=currentPosition();fetchRoadNetwork(p.lat,p.lon).catch(err=>console.warn('Road network refresh failed',err)).finally(()=>{pendingFetch=false;lastNetworkFetchAt=travelledMeters;});}const max=+$('maxSpeed').value,acc=+$('accel').value;if(accel)speedKmh=Math.min(max,speedKmh+acc*dt);else if(brake)speedKmh=Math.max(0,speedKmh-acc*2.2*dt);else speedKmh=Math.max(0,speedKmh-3*dt);
+      if(atJunction){if(keys.has('a'))await chooseJunction('left');else if(keys.has('d'))await chooseJunction('right');else if(accel)await chooseJunction('straight');}
+      if(edge&&!atJunction&&speedKmh>0){const move=speedKmh/3.6*dt;edgeProgress+=move;travelledMeters+=move;if(edgeProgress>=edge.length)await arriveNode();}
     }
-    $('speed').textContent=Math.round(speedKmh);$('overlaySpeed').textContent=Math.round(speedKmh)+' km/h';
-    $('distance').textContent=`${(distanceAlong/1000).toFixed(2)} / ${(totalMeters/1000).toFixed(2)} km`;
-    sendGps();
-    if(distanceAlong>=totalMeters){sendGps(true);driving=false;$('pause').disabled=true;return}
-    raf=requestAnimationFrame(tick);
+    $('speed').textContent=Math.round(speedKmh);$('overlaySpeed').textContent=Math.round(speedKmh)+' km/h';$('distance').textContent=`${(travelledMeters/1000).toFixed(2)} km driven · ${(totalMeters/1000).toFixed(2)} km planned`;
+    const p=currentPosition();$('position').textContent=`${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}${atJunction?' · waiting for turn':''}`;sendGps();raf=requestAnimationFrame(tick);
   }
-  window.addEventListener('keydown',e=>{
-    const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)){e.preventDefault();if(k===' '&&driving)pauseDrive();else keys.add(k)}
-  });
-  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
-  window.addEventListener('blur',()=>keys.clear());
-  window.addEventListener('gamepadconnected',e=>{gamepadIndex=e.gamepad.index;setStatus('Controller connected.');});
-  $('maxSpeed').addEventListener('input',e=>$('maxSpeedLabel').textContent=e.target.value+' km/h');
-  $('accel').addEventListener('input',e=>$('accelLabel').textContent=e.target.value+' km/h/s');
-  refreshRoutes();
-  window.addEventListener('storage',e=>{if(e.key==='rct_routes')refreshRoutes()});
+  window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)){e.preventDefault();if(k===' '&&driving)pauseDrive();else keys.add(k)}});
+  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>keys.clear());
+  $('maxSpeed').addEventListener('input',e=>$('maxSpeedLabel').textContent=e.target.value+' km/h');$('accel').addEventListener('input',e=>$('accelLabel').textContent=e.target.value+' km/h/s');
+  refreshRoutes();window.addEventListener('storage',e=>{if(e.key==='rct_routes')refreshRoutes()});
 })();
+
 </script>
 </body>
 </html>
