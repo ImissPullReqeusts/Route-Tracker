@@ -3146,29 +3146,14 @@ function startGps(){
     }
     if(activeRun.autoBlock===activeRun.nextCp&&distanceM(here,item)>radius+40)activeRun.autoBlock=null;
     const autoOk=activeRun.autoBlock!==activeRun.nextCp;
-    // Arrival needs more than being close: you must also be near the END of this route section, so driving past the
-    // address on a nearby road does not count. If you stay within the radius for 25 s (parked), it counts anyway.
-    const dNow=distanceM(here,item);
-    if(dNow<=radius){if(!activeRun.nearSince)activeRun.nearSince=Date.now()}else activeRun.nearSince=null;
-    const alongOk=(()=>{
-      if(!routeDistanceReady)return true;
-      try{
-        const endKm=(routeCumulativeMeters[endpointIndex(item)]||0)/1000,pI=endpointIndex(activeRun.sequence[Math.max(0,activeRun.nextCp-1)]);
-        if(!(endKm>0))return true;
-        const pr=projectGpsToRoute(here,{min:(routeCumulativeMeters[pI]||0)/1000-.2,max:endKm+.2});
-        if(!pr||!Number.isFinite(pr.distance)||pr.distance>60)return true;
-        return (endKm-pr.km)*1000<=Math.max(45,radius+20,dNow*2+45);
-      }catch{return true}
-    })();
-    const arriveOk=autoOk&&(alongOk||(!!activeRun.nearSince&&Date.now()-activeRun.nearSince>=25000));
     if(item.type==='areaPoint'){
       const dist=distanceM(here,item),areaEntryRadius=item.radiusCustomized?(Number(item.radiusMeters)||75):90;
       if(item.areaFirst&&!activeRun.areaStartedAt&&dist<=areaEntryRadius){
         activeRun.areaStartedAt=Date.now();
         $('status').textContent=`Entered ${item.areaName} · area timer started`;
       }
-      if(dist<=radius&&arriveOk)completeNextSection(Date.now(),'gps');
-    }else if(dNow<=radius&&arriveOk){
+      if(dist<=radius&&autoOk)completeNextSection(Date.now(),'gps');
+    }else if(distanceM(here,item)<=radius&&autoOk){
       completeNextSection(Date.now(),'gps');
     }
   },err=>{
@@ -3297,7 +3282,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,fsCheck));
 addEventListener('pointerdown',()=>{if(fsWanted()&&!inFs())enterFs()},{capture:true,passive:true});
 setInterval(fsCheck,4000);
-document.querySelector('header')?.insertAdjacentHTML('beforeend','<span id="buildTag">v27 · 31 dec</span>');
+document.querySelector('header')?.insertAdjacentHTML('beforeend','<span id="buildTag">v25 · 31 dec</span>');
 $('buildTag').onclick=async()=>{const t=JSON.stringify(window.__turnDbg||{none:true});try{await navigator.clipboard.writeText(t);alert('Debug info copied ('+t.length+' characters)')}catch{prompt('Copy this:',t.slice(0,3000))}};
 const RESTORED={"en": "Run restored after reload", "nl": "Run hersteld na herladen", "es": "Ruta restaurada tras recargar", "de": "Lauf nach Neuladen wiederhergestellt", "fr": "Parcours restauré après rechargement"};
 // Refresh protection: the running state is saved every 3 s and restored if the page is reloaded or discarded
