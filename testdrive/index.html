@@ -92,6 +92,11 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
 <aside>
   <section>
     <h2>1. Choose a saved route</h2>
+    <label for="appVersion">App version</label>
+    <select id="appVersion" style="width:100%;margin-bottom:9px">
+      <option value="../">Main (index.html)</option>
+      <option value="../beta/">Beta (beta/index.html)</option>
+    </select>
     <select id="routeSelect" style="width:100%"><option value="">Loading saved routes…</option></select>
     <label for="checkpointSelect" style="margin-top:9px">Start at checkpoint</label>
     <select id="checkpointSelect" style="width:100%" disabled><option value="0">Select a route first…</option></select>
@@ -206,17 +211,141 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
 (() => {
   'use strict';
 
-  const MAIN_URL = new URL('../', location.href).href;
   const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
   const $ = id => document.getElementById(id);
   const frame = $('tracker');
   const minimap = $('minimap');
   const mctx = minimap.getContext('2d');
+  const simBus = typeof BroadcastChannel === 'function' ? new BroadcastChannel('rct_sim_bus') : null;
 
-  // Route & graph state
   let routeName = '', routePoints = [], totalMeters = 0, waypointIdx = 1, startCheckpointIdx = 0;
   let graph = new Map(), nodeCoords = new Map(), edgeCount = 0;
-// ... existing code ... -->
+  let currentNode = null, previousNode = null, edge = null, edgeProgress = 0;
+  let atJunction = false, junctionOptions = [], resolvingNode = false;
+  let queuedTurn = null, roundaboutExitCount = 0;
+  let speedKmh = 0, lastFrame = 0, raf = 0, travelledMeters = 0, lastNetworkFetchAt = 0, pendingFetch = false;
+  let gear = 1, reverse = false, cruise = false, cruiseSpeed = 0;
+  const gearCaps = [30, 50, 60, 80, 100];
+  let driving = false, paused = false, autopilot = false;
+  let mockInstalled = false, watchCallbacks = new Map(), watchId = 1, lastGpsSent = 0, gpsFireCount = 0;
+  let signalDrop = false, mockAccuracy = 5;
+  const keys = new Set();
+  const rad = x => x * Math.PI / 180;
+
+  function targetAppUrl() {
+    return new URL($('appVersion').value, location.href).href;
+  }
+
+  function setStatus(s) {
+    $('status').textContent = s;
+    $('overlayState').textContent = s;
+  }
+
+  function validPoint(p) {
+    return p && Number.isFinite(+p.lat) && Number.isFinite(+(p.lon ?? p.lng)) && (+p.lat !== 0 || +(p.lon ?? p.lng) !== 0);
+  }
+
+  function gearCap() {
+    return gearCaps[gear - 1] ?? +$('maxSpeed').value;
+  }
+
+  function gearFloor(g) {
+    return [0, 30, 50, 60, 80, 100][g - 1] ?? 100;
+  }
+
+  function updateHeaderPill() {
+    const assist = $('junctionAssist').checked ? 'Assist ON' : 'Assist OFF';
+    $('headerMode').textContent = `${autopilot ? 'Autopilot' : 'Manual'} · ${assist}`;
+  }
+
+  function updateGearUI() {
+    $('gearDisplay').textContent = reverse ? 'R' : String(gear);
+    $('gearRange').textContent = reverse ? '0–30 km/h' : `${gearFloor(gear)}–${gearCap()} km/h`;
+    $('reverseBtn').textContent = reverse ? 'R · Forward' : 'R · Reverse';
+    $('cruiseBtn').textContent = cruise ? `C · Cruise ${Math.round(cruiseSpeed)} km/h` : 'C · Cruise OFF';
+    $('cruiseBtn').classList.toggle('primary', cruise);
+  }
+
+  function updateQueueUI() {
+    const badge = $('queuedBadge');
+    const tag = $('tagQueue');
+    $('keyA').classList.toggle('queued', queuedTurn === 'left');
+    $('keyD').classList.toggle('queued', queuedTurn === 'right');
+    if (queuedTurn) {
+      badge.textContent = queuedTurn === 'left' ? 'Left' : 'Right';
+      badge.classList.remove('empty');
+      tag.textContent = `Queued: ${queuedTurn === 'left' ? 'Left' : 'Right'}`;
+      tag.style.display = '';
+    } else {
+      badge.textContent = 'None (Straight)';
+      badge.classList.add('empty');
+      tag.style.display = 'none';
+    }
+  }
+
+  function queueTurn(dir) {
+    queuedTurn = queuedTurn === dir ? null : dir;
+    updateQueueUI();
+    if (atJunction && queuedTurn) chooseJunction(queuedTurn);
+  }
+
+  function shift(delta) {
+    if (reverse) return;
+    gear = Math.max(1, Math.min(6, gear + delta));
+    cruise = false;
+    updateGearUI();
+    setStatus(`Gear ${gear} selected · ${gearFloor(gear)}–${gearCap()} km/h.`);
+  }
+
+  function toggleReverse() {
+    if (speedKmh > 0.5) { setStatus('Stop completely before selecting reverse.'); return; }
+    if (!reverse && atJunction && previousNode && currentNode) {
+      const a = nodeCoords.get(String(previousNode)), b = nodeCoords.get(String(currentNode));
+      if (a && b) {
+        edge = { from: String(previousNode), to: String(currentNode), length: haversine(a, b), name: 'segment', isRoundabout: false };
+        edgeProgress = edge.length;
+        atJunction = false;
+      }
+    }
+    reverse = !reverse;
+    cruise = false;
+    speedKmh = 0;
+    updateGearUI();
+    setStatus(reverse ? 'Reverse selected. Hold W to reverse, up to 30 km/h.' : 'Forward selected.');
+  }
+
+  function toggleCruise() {
+    if (reverse) { setStatus('Cruise control is unavailable in reverse.'); return; }
+    if (cruise) { cruise = false; setStatus('Cruise control off.'); }
+    else if (speedKmh < 10) { setStatus('Reach at least 10 km/h before enabling cruise control.'); return; }
+    else { cruise = true; cruiseSpeed = speedKmh; setStatus(`Cruise control holding ${Math.round(cruiseSpeed)} km/h.`); }
+    updateGearUI();
+  }
+
+  function toggleAutopilot() {
+    autopilot = !autopilot;
+    $('autopilotBtn').textContent = autopilot ? 'P · Autopilot ON' : 'P · Autopilot OFF';
+    $('autopilotBtn').classList.toggle('active-green', autopilot);
+    updateHeaderPill();
+    setStatus(autopilot ? 'Autopilot enabled (A/D still overrides).' : 'Autopilot disabled.');
+    if (autopilot && atJunction) chooseJunction('autopilot');
+  }
+
+  function refreshRoutes() {
+    let stored = {};
+    try { stored = JSON.parse(localStorage.getItem('rct_routes') || '{}') || {}; } catch {}
+    const names = Array.isArray(stored)
+      ? stored.map((r, i) => r?.name || `Route ${i + 1}`)
+      : Object.keys(stored);
+    const sel = $('routeSelect');
+    sel.replaceChildren(new Option('Select a saved route…', ''));
+    names.forEach(n => sel.add(new Option(n, n)));
+    $('start').disabled = true;
+    populateCheckpoints();
+    if (!names.length) setStatus('No saved routes found. Save one in the main Route Tracker first.');
+    else setStatus(`Found ${names.length} saved route(s). Pick one to load.`);
+  }
+
   function populateCheckpoints() {
     const sel = $('checkpointSelect');
     sel.replaceChildren();
@@ -226,7 +355,7 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
       return;
     }
     routePoints.forEach((p, idx) => {
-      const label = p.name || p.label || `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`;
+      const label = p.customName || p.name || p.label || `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`;
       const tag = idx === 0 ? ' (Start)' : (idx === routePoints.length - 1 ? ' (Final)' : '');
       sel.add(new Option(`${idx + 1}. ${label}${tag}`, String(idx)));
     });
@@ -236,10 +365,7 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
 
   function updateWaypointText() {
     const total = routePoints.length;
-    if (!total) {
-      $('waypointInfo').textContent = 'Waypoint: —';
-      return;
-    }
+    if (!total) { $('waypointInfo').textContent = 'Waypoint: —'; return; }
     const startNum = startCheckpointIdx + 1;
     const targetNum = Math.min(waypointIdx + 1, total);
     $('waypointInfo').textContent = `Started #${startNum} · Heading to checkpoint ${targetNum} of ${total}`;
@@ -248,7 +374,10 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
   function loadRoute(name) {
     let stored = {};
     try { stored = JSON.parse(localStorage.getItem('rct_routes') || '{}') || {}; } catch {}
-    const raw = stored[name], arr = Array.isArray(raw) ? raw : (raw?.points || raw?.stops || []);
+    const raw = Array.isArray(stored)
+      ? stored.find(r => (r?.name || '') === name)
+      : stored[name];
+    const arr = Array.isArray(raw) ? raw : (raw?.points || raw?.stops || []);
     routePoints = arr.filter(validPoint).map(p => ({ ...p, lat: +p.lat, lon: +(p.lon ?? p.lng) }));
     if (routePoints.length < 2) {
       setStatus('This route needs at least two geocoded points.');
@@ -268,6 +397,7 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
     roundaboutExitCount = 0;
     travelledMeters = 0;
     lastNetworkFetchAt = 0;
+    resolvingNode = false;
     graph.clear();
     nodeCoords.clear();
     edgeCount = 0;
@@ -280,16 +410,46 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
     updateGearUI();
     updateQueueUI();
     updateWaypointText();
-    localStorage.setItem('rct_points', JSON.stringify(routePoints));
-    localStorage.setItem('rct_live_start', '0');
+    try {
+      localStorage.setItem('rct_points', JSON.stringify(routePoints));
+      localStorage.setItem('rct_live_start', '0');
+    } catch {}
     $('start').disabled = true;
     setStatus('Loading Route Tracker and road network…');
-    frame.src = MAIN_URL;
+    frame.src = targetAppUrl();
     return true;
   }
 
-  // Mock Geolocation injection
-// ... existing code ... -->
+  function installMockGps() {
+    const w = frame.contentWindow;
+    if (!w) return false;
+    try {
+      const geo = {
+        getCurrentPosition(success, error) {
+          if (signalDrop) { error?.({ code: 2, message: 'Simulated signal drop' }); return; }
+          if (typeof success === 'function') success(makePosition());
+        },
+        watchPosition(success, error) {
+          const id = watchId++;
+          watchCallbacks.set(id, { success, error });
+          if (!signalDrop && typeof success === 'function') {
+            gpsFireCount++;
+            $('gpsFireCount').textContent = String(gpsFireCount);
+            success(makePosition());
+          }
+          return id;
+        },
+        clearWatch(id) { watchCallbacks.delete(id); }
+      };
+      Object.defineProperty(w.navigator, 'geolocation', { configurable: true, value: geo });
+      mockInstalled = true;
+      return true;
+    } catch (e) {
+      setStatus('Could not enable simulated GPS: ' + e.message);
+      return false;
+    }
+  }
+
   function currentPosition() {
     const fallback = routePoints[startCheckpointIdx] || routePoints[0] || { lat: 0, lon: 0 };
     if (!currentNode) return { lat: fallback.lat, lon: fallback.lon };
@@ -299,7 +459,115 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
     const t = Math.max(0, Math.min(1, edgeProgress / Math.max(1, edge.length)));
     return { lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t };
   }
-// ... existing code ... -->
+
+  function haversine(a, b) {
+    const R = 6371000, dLat = rad(b.lat - a.lat), dLon = rad(b.lon - a.lon);
+    const x = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(x));
+  }
+
+  function bearing(a, b) {
+    if (!a || !b) return 0;
+    const y = Math.sin(rad(b.lon - a.lon)) * Math.cos(rad(b.lat));
+    const x = Math.cos(rad(a.lat)) * Math.sin(rad(b.lat)) - Math.sin(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.cos(rad(b.lon - a.lon));
+    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  }
+
+  function angleDelta(from, to) { return ((to - from + 540) % 360) - 180; }
+
+  function makePosition() {
+    const p = currentPosition();
+    const heading = edge
+      ? ((bearing(nodeCoords.get(String(edge.from)), nodeCoords.get(String(edge.to))) + (reverse ? 180 : 0)) % 360)
+      : null;
+    return {
+      coords: {
+        latitude: p.lat,
+        longitude: p.lon,
+        accuracy: mockAccuracy,
+        altitude: null,
+        altitudeAccuracy: null,
+        heading,
+        speed: speedKmh / 3.6
+      },
+      timestamp: Date.now()
+    };
+  }
+
+  function sendGps(force = false) {
+    const now = performance.now();
+    if (!force && now - lastGpsSent < 450) return;
+    lastGpsSent = now;
+    const p = makePosition();
+    if (simBus) {
+      simBus.postMessage({ type: 'RCT_SIM_GPS', signalDrop, position: p, speedKmh, gear, reverse });
+    }
+    if (!mockInstalled || signalDrop) return;
+    gpsFireCount++;
+    $('gpsFireCount').textContent = String(gpsFireCount);
+    for (const cb of watchCallbacks.values()) {
+      try { cb.success?.(p); } catch (e) { console.error(e); }
+    }
+  }
+
+  function addEdge(from, to, way) {
+    const k = String(from);
+    if (!graph.has(k)) graph.set(k, []);
+    const list = graph.get(k);
+    const isRoundabout = way.tags?.junction === 'roundabout';
+    if (!list.some(e => String(e.to) === String(to) && e.wayId === way.id)) {
+      list.push({
+        from: String(from),
+        to: String(to),
+        wayId: way.id,
+        name: way.tags?.name || way.tags?.ref || way.tags?.highway || 'road',
+        isRoundabout
+      });
+      edgeCount++;
+    }
+  }
+
+  async function fetchRoadNetwork(lat, lon) {
+    let lastErr;
+    const query = `[out:json][timeout:20];way(around:700,${lat},${lon})["highway"]["highway"!="footway"]["highway"!="path"]["highway"!="cycleway"]["highway"!="steps"]["highway"!="pedestrian"];(._;>;);out body;`;
+    for (const endpoint of OVERPASS) {
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: 'data=' + encodeURIComponent(query)
+        });
+        if (!res.ok) throw new Error('Road network service HTTP ' + res.status);
+        const data = await res.json();
+        for (const el of data.elements || []) if (el.type === 'node') nodeCoords.set(String(el.id), { lat: el.lat, lon: el.lon });
+        for (const way of data.elements || []) {
+          if (way.type !== 'way' || !Array.isArray(way.nodes) || way.nodes.length < 2) continue;
+          const rev = way.tags?.oneway === '-1';
+          const oneway = way.tags?.oneway === 'yes' || rev || way.tags?.junction === 'roundabout';
+          for (let i = 1; i < way.nodes.length; i++) {
+            const a = rev ? way.nodes[i] : way.nodes[i - 1], b = rev ? way.nodes[i - 1] : way.nodes[i];
+            addEdge(a, b, way);
+            if (!oneway) addEdge(b, a, way);
+          }
+        }
+        $('graphStats').textContent = `${nodeCoords.size} / ${edgeCount}`;
+        if (nodeCoords.size) return true;
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error('No nearby roads were returned by OpenStreetMap.');
+  }
+
+  function setEdge(e) {
+    edge = { ...e, length: Math.max(1, haversine(nodeCoords.get(String(e.from)), nodeCoords.get(String(e.to)))) };
+    edgeProgress = 0;
+    currentNode = String(e.from);
+    atJunction = false;
+    junctionOptions = [];
+    $('currentRoadName').textContent = edge.name || 'road';
+    $('tagRoad').textContent = `Road: ${edge.name || 'road'}`;
+    $('tagRoundabout').style.display = edge.isRoundabout ? '' : 'none';
+  }
+
   async function initNetwork(checkpointIdx = startCheckpointIdx) {
     const idx = Math.max(0, Math.min(checkpointIdx, routePoints.length - 1));
     startCheckpointIdx = idx;
@@ -316,7 +584,7 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
       const d = haversine(startPt, p);
       if (d < bestDist) { bestDist = d; best = id; }
     }
-    if (!best || bestDist > 180) {
+    if (!best || bestDist > 220) {
       throw new Error('Could not find a nearby drivable road (nearest road node ' + Math.round(bestDist) + ' m away).');
     }
     currentNode = best;
@@ -334,18 +602,10 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
     if (routePoints.length < 2) return;
     startCheckpointIdx = Math.max(0, Math.min(idx, routePoints.length - 1));
     $('checkpointSelect').value = String(startCheckpointIdx);
-    speedKmh = 0;
-    gear = 1;
-    reverse = false;
-    cruise = false;
-    roundaboutExitCount = 0;
-    queuedTurn = null;
-    previousNode = null;
-    atJunction = false;
-    junctionOptions = [];
-    edge = null;
-    updateGearUI();
-    updateQueueUI();
+    speedKmh = 0; gear = 1; reverse = false; cruise = false;
+    roundaboutExitCount = 0; queuedTurn = null; previousNode = null;
+    atJunction = false; junctionOptions = []; edge = null;
+    updateGearUI(); updateQueueUI();
     setStatus(`Jumping to checkpoint ${startCheckpointIdx + 1} of ${routePoints.length}…`);
     try {
       await initNetwork(startCheckpointIdx);
@@ -354,16 +614,123 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
       $('position').textContent = `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`;
       updateWaypointText();
       drawMinimap();
-      if (startCheckpointIdx === routePoints.length - 1) {
-        setStatus(`At final checkpoint (${startCheckpointIdx + 1} of ${routePoints.length}). Facing back toward previous stop.`);
-      } else {
-        setStatus(`Ready at checkpoint ${startCheckpointIdx + 1} of ${routePoints.length}.`);
-      }
+      setStatus(startCheckpointIdx === routePoints.length - 1
+        ? `At final checkpoint (${startCheckpointIdx + 1} of ${routePoints.length}). Facing back toward previous stop.`
+        : `Ready at checkpoint ${startCheckpointIdx + 1} of ${routePoints.length}.`);
     } catch (e) {
       setStatus('Checkpoint jump failed: ' + e.message);
     }
   }
-// ... existing code ... -->
+
+  async function optionsAtNode() {
+    let opts = (graph.get(String(currentNode)) || []).filter(e => String(e.to) !== String(previousNode));
+    if (!opts.length) {
+      const p = nodeCoords.get(String(currentNode));
+      if (p) {
+        await fetchRoadNetwork(p.lat, p.lon);
+        opts = (graph.get(String(currentNode)) || []).filter(e => String(e.to) !== String(previousNode));
+      }
+    }
+    if (!opts.length) {
+      opts = (graph.get(String(currentNode)) || []);
+    }
+    const incoming = previousNode
+      ? bearing(nodeCoords.get(String(previousNode)), nodeCoords.get(String(currentNode)))
+      : edge ? bearing(nodeCoords.get(String(edge.from)), nodeCoords.get(String(edge.to))) : 0;
+    return opts.map(e => ({ ...e, delta: angleDelta(incoming, bearing(nodeCoords.get(String(e.from)), nodeCoords.get(String(e.to)))) }));
+  }
+
+  function pickOption(opts, turn) {
+    if (!opts.length) return null;
+    if (turn === 'autopilot' && routePoints.length) {
+      const wp = routePoints[Math.min(waypointIdx, routePoints.length - 1)];
+      const cur = nodeCoords.get(String(currentNode));
+      if (wp && cur) {
+        const desired = bearing(cur, wp);
+        return [...opts].sort((a, b) =>
+          Math.abs(angleDelta(desired, bearing(nodeCoords.get(String(a.from)), nodeCoords.get(String(a.to))))) -
+          Math.abs(angleDelta(desired, bearing(nodeCoords.get(String(b.from)), nodeCoords.get(String(b.to)))))
+        )[0];
+      }
+    }
+    if (turn === 'left') {
+      const strict = opts.filter(x => x.delta < -14).sort((a, b) => a.delta - b.delta);
+      if (strict[0]) return strict[0];
+      return [...opts].sort((a, b) => a.delta - b.delta)[0];
+    }
+    if (turn === 'right') {
+      const strict = opts.filter(x => x.delta > 14).sort((a, b) => b.delta - a.delta);
+      if (strict[0]) return strict[0];
+      return [...opts].sort((a, b) => b.delta - a.delta)[0];
+    }
+    return [...opts].sort((a, b) => Math.abs(a.delta) - Math.abs(b.delta))[0];
+  }
+
+  async function chooseJunction(turn) {
+    const choice = pickOption(junctionOptions, turn);
+    if (!choice) return false;
+    const isTurn = turn === 'left' || turn === 'right';
+    if (isTurn && !$('junctionAssist').checked && speedKmh > 35) {
+      setStatus('Too fast to turn safely. Brake below 35 km/h or enable Junction Assist.');
+      return false;
+    }
+    if (edge?.isRoundabout && !choice.isRoundabout) roundaboutExitCount++;
+    setEdge(choice);
+    if (queuedTurn === turn) { queuedTurn = null; updateQueueUI(); }
+    setStatus(choice.isRoundabout
+      ? `Entering/continuing roundabout (exit #${Math.max(1, roundaboutExitCount)}).`
+      : isTurn ? `Taking the ${turn} road.` : 'Continuing forward.');
+    return true;
+  }
+
+  async function arriveNode() {
+    if (resolvingNode || !edge) return;
+    resolvingNode = true;
+    try {
+      const wasRoundabout = !!edge.isRoundabout;
+      previousNode = edge.from;
+      currentNode = edge.to;
+      edge = null;
+      edgeProgress = 0;
+
+      const curCoord = nodeCoords.get(String(currentNode));
+      if (curCoord && waypointIdx < routePoints.length - 1) {
+        if (haversine(curCoord, routePoints[waypointIdx]) < 75) {
+          waypointIdx = Math.min(routePoints.length - 1, waypointIdx + 1);
+          updateWaypointText();
+        }
+      }
+
+      const opts = await optionsAtNode();
+      if (!opts.length) { setStatus('Dead end. Reset or jump to a checkpoint.'); paused = true; return; }
+      const nonRoundaboutExits = opts.filter(o => !o.isRoundabout);
+      if (wasRoundabout && nonRoundaboutExits.length && (queuedTurn || autopilot)) {
+        await chooseJunction(queuedTurn || 'autopilot');
+        return;
+      }
+      if (opts.length === 1) { setEdge(opts[0]); return; }
+      if (queuedTurn) { await chooseJunction(queuedTurn); return; }
+      if (autopilot) { await chooseJunction('autopilot'); return; }
+      atJunction = true;
+      junctionOptions = opts;
+      setStatus('Junction ahead: press A (left), D (right), or W (straight).');
+    } catch (e) {
+      setStatus('Could not load junction roads: ' + e.message);
+      paused = true;
+    } finally {
+      resolvingNode = false;
+    }
+  }
+
+  async function getRoad() {
+    const coords = routePoints.map(p => `${p.lon},${p.lat}`).join(';');
+    const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${coords}?overview=false&steps=false`);
+    if (!res.ok) throw new Error('Route distance service HTTP ' + res.status);
+    const data = await res.json();
+    if (data.code !== 'Ok' || !data.routes?.[0]) throw new Error(data.message || 'Could not calculate the planned route distance.');
+    totalMeters = data.routes[0].distance || 0;
+  }
+
   async function prepare() {
     try {
       await getRoad();
@@ -379,7 +746,75 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
       console.error(e);
     }
   }
-// ... existing code ... -->
+
+  function drawMinimap() {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = minimap.getBoundingClientRect();
+    const w = Math.max(120, Math.round(rect.width * dpr));
+    const h = Math.max(120, Math.round(rect.height * dpr));
+    if (minimap.width !== w || minimap.height !== h) { minimap.width = w; minimap.height = h; }
+    mctx.clearRect(0, 0, w, h);
+    const center = currentPosition();
+    const scale = 0.095 * dpr;
+    const cosLat = Math.cos(rad(center.lat || 51.5));
+    const toXY = p => [
+      w / 2 + (p.lon - center.lon) * 111320 * cosLat * scale,
+      h / 2 - (p.lat - center.lat) * 110540 * scale
+    ];
+
+    mctx.strokeStyle = 'rgba(130,165,210,.35)';
+    mctx.lineWidth = 1.5 * dpr;
+    for (const [fromId, list] of graph) {
+      const a = nodeCoords.get(fromId);
+      if (!a) continue;
+      const [ax, ay] = toXY(a);
+      for (const e of list) {
+        const b = nodeCoords.get(String(e.to));
+        if (!b) continue;
+        const [bx, by] = toXY(b);
+        mctx.beginPath();
+        mctx.moveTo(ax, ay);
+        mctx.lineTo(bx, by);
+        mctx.strokeStyle = e.isRoundabout ? 'rgba(255,210,138,.75)' : 'rgba(130,165,210,.35)';
+        mctx.stroke();
+      }
+    }
+
+    const wp = routePoints[Math.min(waypointIdx, routePoints.length - 1)];
+    if (wp) {
+      const [wx, wy] = toXY(wp);
+      mctx.fillStyle = '#32c48d';
+      mctx.beginPath();
+      mctx.moveTo(wx, wy - 6 * dpr);
+      mctx.lineTo(wx + 5 * dpr, wy);
+      mctx.lineTo(wx, wy + 6 * dpr);
+      mctx.lineTo(wx - 5 * dpr, wy);
+      mctx.closePath();
+      mctx.fill();
+    }
+
+    mctx.fillStyle = '#4da3ff';
+    mctx.beginPath();
+    mctx.arc(w / 2, h / 2, 5 * dpr, 0, Math.PI * 2);
+    mctx.fill();
+  }
+
+  frame.addEventListener('load', () => {
+    if (!routeName) return;
+    if (!installMockGps()) return;
+    try {
+      frame.contentWindow.localStorage.setItem('rct_points', JSON.stringify(routePoints));
+      frame.contentWindow.localStorage.setItem('rct_live_start', '0');
+    } catch {}
+    prepare();
+  });
+
+  $('appVersion').addEventListener('change', () => {
+    if (driving) stopDrive();
+    if (routeName) loadRoute(routeName);
+    else frame.src = targetAppUrl();
+  });
+
   $('routeSelect').addEventListener('change', e => {
     if (!e.target.value) return;
     if (driving) stopDrive();
@@ -398,20 +833,48 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
   });
 
   $('start').addEventListener('click', async () => {
-// ... existing code ... -->
+    const w = frame.contentWindow;
+    const btn = w?.document.getElementById('startRun');
+    if (btn) {
+      setStatus('Starting the Route Tracker route…');
+      btn.click();
+      const deadline = Date.now() + 10000;
+      while (Date.now() < deadline && !w.document.body.classList.contains('run-active')) {
+        await new Promise(r => setTimeout(r, 150));
+      }
+    }
+    driving = true; paused = false; speedKmh = 0; travelledMeters = 0;
+    lastFrame = performance.now(); lastGpsSent = 0; sendGps(true);
+    $('pause').disabled = false; $('reset').disabled = false; $('stop').disabled = false;
+    setStatus('Driving. W accelerates, S brakes, A/D queue turns.');
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(tick);
+  });
+
+  function pauseDrive() {
+    paused = !paused;
+    if (paused) { speedKmh = 0; setStatus('Paused.'); }
+    else { lastFrame = performance.now(); setStatus('Driving.'); }
+    $('pause').textContent = paused ? 'Resume' : 'Pause';
+    sendGps(true);
+  }
+
+  function stopDrive() {
+    driving = false; paused = false; speedKmh = 0; cruise = false;
+    updateGearUI(); keys.clear(); cancelAnimationFrame(raf);
+    $('pause').disabled = true; $('reset').disabled = true; $('stop').disabled = true;
+    $('pause').textContent = 'Pause';
+    sendGps(true);
+    setStatus('Drive stopped.');
+  }
+
+  $('pause').addEventListener('click', () => { if (driving) pauseDrive(); });
+  $('stop').addEventListener('click', stopDrive);
   $('reset').addEventListener('click', () => {
-    speedKmh = 0;
-    gear = 1;
-    reverse = false;
-    cruise = false;
-    roundaboutExitCount = 0;
-    queuedTurn = null;
-    travelledMeters = 0;
-    previousNode = null;
-    atJunction = false;
-    edge = null;
-    updateGearUI();
-    updateQueueUI();
+    speedKmh = 0; gear = 1; reverse = false; cruise = false;
+    roundaboutExitCount = 0; queuedTurn = null; travelledMeters = 0;
+    previousNode = null; atJunction = false; edge = null;
+    updateGearUI(); updateQueueUI();
     initNetwork(startCheckpointIdx)
       .then(() => {
         sendGps(true);
@@ -422,13 +885,124 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
       })
       .catch(e => setStatus('Reset failed: ' + e.message));
   });
-// ... existing code ... -->
+
+  async function tick(now) {
+    if (!driving) return;
+    const dt = Math.min(0.1, Math.max(0, (now - lastFrame) / 1000));
+    lastFrame = now;
+    let accel = keys.has('w') || keys.has('arrowup');
+    let brake = keys.has('s') || keys.has('arrowdown');
+    const gp = navigator.getGamepads?.() || [];
+    for (const g of gp) {
+      if (!g) continue;
+      accel ||= (g.buttons?.[7]?.value || 0) > 0.08;
+      brake ||= (g.buttons?.[6]?.value || 0) > 0.08;
+    }
+    $('keyW').classList.toggle('active', accel);
+    $('keyS').classList.toggle('active', brake);
+
+    if (!paused) {
+      if (!pendingFetch && travelledMeters - lastNetworkFetchAt > 450) {
+        pendingFetch = true;
+        const p = currentPosition();
+        fetchRoadNetwork(p.lat, p.lon)
+          .then(() => { lastNetworkFetchAt = travelledMeters; })
+          .catch(err => console.warn('Road network refresh failed', err))
+          .finally(() => { pendingFetch = false; });
+      }
+      const acc = +$('accel').value;
+      const assistCap = ($('junctionAssist').checked && (queuedTurn || edge?.isRoundabout)) ? 30 : Infinity;
+      const cap = Math.min(reverse ? 30 : gearCap(), assistCap);
+      if (brake) {
+        cruise = false;
+        speedKmh = Math.max(0, speedKmh - acc * 2.0 * dt);
+      } else if (accel) {
+        cruise = false;
+        speedKmh = speedKmh > cap ? Math.max(cap, speedKmh - acc * dt) : Math.min(cap, speedKmh + acc * dt);
+      } else if (cruise) {
+        speedKmh = Math.min(cruiseSpeed, cap, speedKmh + acc * 0.8 * dt);
+      } else {
+        speedKmh = Math.max(0, speedKmh - 1.2 * dt);
+      }
+
+      if (atJunction) {
+        if (keys.has('a')) await chooseJunction('left');
+        else if (keys.has('d')) await chooseJunction('right');
+        else if (queuedTurn) await chooseJunction(queuedTurn);
+        else if (autopilot) await chooseJunction('autopilot');
+        else if (accel && !reverse) await chooseJunction('straight');
+      }
+
+      if (edge && !atJunction && speedKmh > 0) {
+        const move = speedKmh / 3.6 * dt;
+        if (reverse) {
+          edgeProgress -= move;
+          travelledMeters = Math.max(0, travelledMeters - move);
+          if (edgeProgress <= 0) { edgeProgress = 0; speedKmh = 0; }
+        } else {
+          edgeProgress += move;
+          travelledMeters += move;
+          if (edgeProgress >= edge.length) await arriveNode();
+        }
+      }
+    }
+
+    const shown = (reverse && speedKmh > 0 ? '-' : '') + Math.round(speedKmh);
+    $('speed').textContent = shown;
+    $('overlaySpeed').textContent = shown + ' km/h';
     $('distance').textContent = `${(travelledMeters / 1000).toFixed(2)} km driven · ${(totalMeters / 1000).toFixed(2)} km planned`;
+    const p = currentPosition();
     $('position').textContent = `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}${atJunction ? ' · waiting for turn' : ''}`;
     updateWaypointText();
-
     sendGps();
     drawMinimap();
     raf = requestAnimationFrame(tick);
   }
-// ... existing code ... -->
+
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (['w', 'a', 's', 'd', 'q', 'e', 'r', 'c', 'p', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+    if (e.repeat && ['q', 'e', 'r', 'c', 'p', 'a', 'd', ' '].includes(k)) return;
+    if (k === 'q') { shift(-1); return; }
+    if (k === 'e') { shift(1); return; }
+    if (k === 'r') { toggleReverse(); return; }
+    if (k === 'c') { toggleCruise(); return; }
+    if (k === 'p') { toggleAutopilot(); return; }
+    if (k === 'a') { queueTurn('left'); return; }
+    if (k === 'd') { queueTurn('right'); return; }
+    if (k === ' ' && driving) { pauseDrive(); return; }
+    keys.add(k);
+  });
+  window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+  window.addEventListener('blur', () => keys.clear());
+
+  $('keyA').addEventListener('click', () => queueTurn('left'));
+  $('keyD').addEventListener('click', () => queueTurn('right'));
+  $('clearQueueBtn').addEventListener('click', () => { queuedTurn = null; updateQueueUI(); });
+  $('shiftDown').addEventListener('click', () => shift(-1));
+  $('shiftUp').addEventListener('click', () => shift(1));
+  $('reverseBtn').addEventListener('click', toggleReverse);
+  $('cruiseBtn').addEventListener('click', toggleCruise);
+  $('autopilotBtn').addEventListener('click', toggleAutopilot);
+  $('junctionAssist').addEventListener('change', updateHeaderPill);
+  $('maxSpeed').addEventListener('input', e => { $('maxSpeedLabel').textContent = e.target.value + ' km/h'; updateGearUI(); });
+  $('accel').addEventListener('input', e => { $('accelLabel').textContent = e.target.value + ' km/h/s'; });
+  $('mockAccuracy').addEventListener('input', e => { mockAccuracy = +e.target.value; $('mockAccuracyLabel').textContent = mockAccuracy + ' m'; });
+  $('signalDropBtn').addEventListener('click', () => {
+    signalDrop = !signalDrop;
+    $('signalDropBtn').textContent = signalDrop ? 'Signal drop: ON' : 'Signal drop: OFF';
+    $('signalDropBtn').classList.toggle('active-red', signalDrop);
+    $('tagSignal').style.display = signalDrop ? '' : 'none';
+    sendGps(true);
+  });
+
+  updateGearUI();
+  updateQueueUI();
+  updateHeaderPill();
+  refreshRoutes();
+  frame.src = targetAppUrl();
+  window.addEventListener('storage', e => { if (e.key === 'rct_routes') refreshRoutes(); });
+})();
+</script>
+</body>
+</html>
