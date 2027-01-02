@@ -286,7 +286,7 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
   function queueTurn(dir) {
     queuedTurn = queuedTurn === dir ? null : dir;
     updateQueueUI();
-    if (atJunction && queuedTurn) chooseJunction(queuedTurn);
+    if (atJunction && queuedTurn) void chooseJunction(queuedTurn);
   }
 
   function shift(delta) {
@@ -328,7 +328,7 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
     $('autopilotBtn').classList.toggle('active-green', autopilot);
     updateHeaderPill();
     setStatus(autopilot ? 'Autopilot enabled (A/D still overrides).' : 'Autopilot disabled.');
-    if (autopilot && atJunction) chooseJunction('autopilot');
+    if (autopilot && atJunction) void chooseJunction('autopilot');
   }
 
   function refreshRoutes() {
@@ -386,30 +386,13 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
       return false;
     }
     routeName = name;
-    totalMeters = 0;
-    speedKmh = 0;
-    gear = 1;
-    reverse = false;
-    cruise = false;
-    startCheckpointIdx = 0;
-    waypointIdx = 1;
-    queuedTurn = null;
-    roundaboutExitCount = 0;
-    travelledMeters = 0;
-    lastNetworkFetchAt = 0;
-    resolvingNode = false;
-    graph.clear();
-    nodeCoords.clear();
-    edgeCount = 0;
-    edge = null;
-    currentNode = null;
-    previousNode = null;
-    atJunction = false;
-    junctionOptions = [];
-    populateCheckpoints();
-    updateGearUI();
-    updateQueueUI();
-    updateWaypointText();
+    totalMeters = 0; speedKmh = 0; gear = 1; reverse = false; cruise = false;
+    startCheckpointIdx = 0; waypointIdx = 1; queuedTurn = null;
+    roundaboutExitCount = 0; travelledMeters = 0; lastNetworkFetchAt = 0;
+    resolvingNode = false; graph.clear(); nodeCoords.clear(); edgeCount = 0;
+    edge = null; currentNode = null; previousNode = null;
+    atJunction = false; junctionOptions = [];
+    populateCheckpoints(); updateGearUI(); updateQueueUI(); updateWaypointText();
     try {
       localStorage.setItem('rct_points', JSON.stringify(routePoints));
       localStorage.setItem('rct_live_start', '0');
@@ -529,7 +512,7 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
 
   async function fetchRoadNetwork(lat, lon) {
     let lastErr;
-    const query = `[out:json][timeout:20];way(around:700,${lat},${lon})["highway"]["highway"!="footway"]["highway"!="path"]["highway"!="cycleway"]["highway"!="steps"]["highway"!="pedestrian"];(._;>;);out body;`;
+    const query = `[out:json][timeout:20];way(around:900,${lat},${lon})["highway"]["highway"!="footway"]["highway"!="path"]["highway"!="cycleway"]["highway"!="steps"]["highway"!="pedestrian"];(._;>;);out body;`;
     for (const endpoint of OVERPASS) {
       try {
         const res = await fetch(endpoint, {
@@ -584,7 +567,7 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
       const d = haversine(startPt, p);
       if (d < bestDist) { bestDist = d; best = id; }
     }
-    if (!best || bestDist > 220) {
+    if (!best || bestDist > 260) {
       throw new Error('Could not find a nearby drivable road (nearest road node ' + Math.round(bestDist) + ' m away).');
     }
     currentNode = best;
@@ -623,21 +606,25 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
   }
 
   async function optionsAtNode() {
-    let opts = (graph.get(String(currentNode)) || []).filter(e => String(e.to) !== String(previousNode));
+    let all = graph.get(String(currentNode)) || [];
+    let opts = all.filter(e => String(e.to) !== String(previousNode));
     if (!opts.length) {
       const p = nodeCoords.get(String(currentNode));
       if (p) {
         await fetchRoadNetwork(p.lat, p.lon);
-        opts = (graph.get(String(currentNode)) || []).filter(e => String(e.to) !== String(previousNode));
+        all = graph.get(String(currentNode)) || [];
+        opts = all.filter(e => String(e.to) !== String(previousNode));
       }
     }
-    if (!opts.length) {
-      opts = (graph.get(String(currentNode)) || []);
-    }
+    const pool = opts.length ? opts : all;
     const incoming = previousNode
       ? bearing(nodeCoords.get(String(previousNode)), nodeCoords.get(String(currentNode)))
       : edge ? bearing(nodeCoords.get(String(edge.from)), nodeCoords.get(String(edge.to))) : 0;
-    return opts.map(e => ({ ...e, delta: angleDelta(incoming, bearing(nodeCoords.get(String(e.from)), nodeCoords.get(String(e.to)))) }));
+    return pool.map(e => ({
+      ...e,
+      isUTurn: !opts.length && String(e.to) === String(previousNode),
+      delta: angleDelta(incoming, bearing(nodeCoords.get(String(e.from)), nodeCoords.get(String(e.to))))
+    }));
   }
 
   function pickOption(opts, turn) {
@@ -645,41 +632,66 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
     if (turn === 'autopilot' && routePoints.length) {
       const wp = routePoints[Math.min(waypointIdx, routePoints.length - 1)];
       const cur = nodeCoords.get(String(currentNode));
+      const nonUTurn = opts.filter(o => !o.isUTurn);
+      const pool = nonUTurn.length ? nonUTurn : opts;
       if (wp && cur) {
         const desired = bearing(cur, wp);
-        return [...opts].sort((a, b) =>
-          Math.abs(angleDelta(desired, bearing(nodeCoords.get(String(a.from)), nodeCoords.get(String(a.to))))) -
-          Math.abs(angleDelta(desired, bearing(nodeCoords.get(String(b.from)), nodeCoords.get(String(b.to)))))
-        )[0];
+        const distToWp = haversine(cur, wp);
+        return [...pool].sort((a, b) => {
+          const errA = Math.abs(angleDelta(desired, bearing(nodeCoords.get(String(a.from)), nodeCoords.get(String(a.to)))));
+          const errB = Math.abs(angleDelta(desired, bearing(nodeCoords.get(String(b.from)), nodeCoords.get(String(b.to)))));
+          const penA = (distToWp < 120 && a.isRoundabout) ? 25 : 0;
+          const penB = (distToWp < 120 && b.isRoundabout) ? 25 : 0;
+          return (errA + penA) - (errB + penB);
+        })[0];
       }
+      return pool[0];
     }
     if (turn === 'left') {
       const strict = opts.filter(x => x.delta < -14).sort((a, b) => a.delta - b.delta);
-      if (strict[0]) return strict[0];
-      return [...opts].sort((a, b) => a.delta - b.delta)[0];
+      if (strict[0]) return { choice: strict[0], fallback: false };
+      const anyLeft = opts.filter(x => x.delta < 0).sort((a, b) => a.delta - b.delta);
+      if (anyLeft[0]) return { choice: anyLeft[0], fallback: true };
+      const sorted = [...opts].sort((a, b) => a.delta - b.delta);
+      return { choice: sorted[0], fallback: true };
     }
     if (turn === 'right') {
       const strict = opts.filter(x => x.delta > 14).sort((a, b) => b.delta - a.delta);
-      if (strict[0]) return strict[0];
-      return [...opts].sort((a, b) => b.delta - a.delta)[0];
+      if (strict[0]) return { choice: strict[0], fallback: false };
+      const anyRight = opts.filter(x => x.delta > 0).sort((a, b) => b.delta - a.delta);
+      if (anyRight[0]) return { choice: anyRight[0], fallback: true };
+      const sorted = [...opts].sort((a, b) => b.delta - a.delta);
+      return { choice: sorted[sorted.length - 1], fallback: true };
     }
-    return [...opts].sort((a, b) => Math.abs(a.delta) - Math.abs(b.delta))[0];
+    const straight = [...opts].sort((a, b) => Math.abs(a.delta) - Math.abs(b.delta))[0];
+    return { choice: straight, fallback: false };
   }
 
   async function chooseJunction(turn) {
-    const choice = pickOption(junctionOptions, turn);
+    const picked = turn === 'autopilot'
+      ? { choice: pickOption(junctionOptions, turn), fallback: false }
+      : pickOption(junctionOptions, turn);
+    const choice = picked?.choice;
     if (!choice) return false;
     const isTurn = turn === 'left' || turn === 'right';
+    let note = '';
     if (isTurn && !$('junctionAssist').checked && speedKmh > 35) {
-      setStatus('Too fast to turn safely. Brake below 35 km/h or enable Junction Assist.');
-      return false;
+      speedKmh = 30;
+      note = ' (braked for turn)';
     }
     if (edge?.isRoundabout && !choice.isRoundabout) roundaboutExitCount++;
     setEdge(choice);
     if (queuedTurn === turn) { queuedTurn = null; updateQueueUI(); }
-    setStatus(choice.isRoundabout
-      ? `Entering/continuing roundabout (exit #${Math.max(1, roundaboutExitCount)}).`
-      : isTurn ? `Taking the ${turn} road.` : 'Continuing forward.');
+    if (turn === 'autopilot') {
+      setStatus(choice.isRoundabout
+        ? `Autopilot on roundabout (exit #${Math.max(1, roundaboutExitCount)}).`
+        : `Autopilot → ${choice.name || 'road'}.`);
+    } else if (isTurn) {
+      const fb = picked.fallback ? ` (no strict ${turn} exit — took sharpest ${turn})` : '';
+      setStatus(`Taking ${turn} onto ${choice.name || 'road'}${fb}${note}.`);
+    } else {
+      setStatus(`Continuing onto ${choice.name || 'road'}.`);
+    }
     return true;
   }
 
@@ -695,7 +707,7 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
 
       const curCoord = nodeCoords.get(String(currentNode));
       if (curCoord && waypointIdx < routePoints.length - 1) {
-        if (haversine(curCoord, routePoints[waypointIdx]) < 75) {
+        if (haversine(curCoord, routePoints[waypointIdx]) < 95) {
           waypointIdx = Math.min(routePoints.length - 1, waypointIdx + 1);
           updateWaypointText();
         }
@@ -703,7 +715,9 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
 
       const opts = await optionsAtNode();
       if (!opts.length) { setStatus('Dead end. Reset or jump to a checkpoint.'); paused = true; return; }
-      const nonRoundaboutExits = opts.filter(o => !o.isRoundabout);
+      junctionOptions = opts;
+
+      const nonRoundaboutExits = opts.filter(o => !o.isRoundabout && !o.isUTurn);
       if (wasRoundabout && nonRoundaboutExits.length && (queuedTurn || autopilot)) {
         await chooseJunction(queuedTurn || 'autopilot');
         return;
@@ -712,7 +726,6 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
       if (queuedTurn) { await chooseJunction(queuedTurn); return; }
       if (autopilot) { await chooseJunction('autopilot'); return; }
       atJunction = true;
-      junctionOptions = opts;
       setStatus('Junction ahead: press A (left), D (right), or W (straight).');
     } catch (e) {
       setStatus('Could not load junction roads: ' + e.message);
@@ -762,7 +775,6 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
       h / 2 - (p.lat - center.lat) * 110540 * scale
     ];
 
-    mctx.strokeStyle = 'rgba(130,165,210,.35)';
     mctx.lineWidth = 1.5 * dpr;
     for (const [fromId, list] of graph) {
       const a = nodeCoords.get(fromId);
@@ -925,7 +937,7 @@ iframe{width:100%;height:100%;border:0;background:white;pointer-events:none}
         speedKmh = Math.max(0, speedKmh - 1.2 * dt);
       }
 
-      if (atJunction) {
+      if (atJunction && !resolvingNode) {
         if (keys.has('a')) await chooseJunction('left');
         else if (keys.has('d')) await chooseJunction('right');
         else if (queuedTurn) await chooseJunction(queuedTurn);
